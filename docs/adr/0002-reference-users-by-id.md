@@ -16,4 +16,4 @@ Entities reference another feature's entity by id. `Project` holds `ownerId` and
 - `User` and its repository stay package-private.
 - A project response carries `ownerId`, not a nested user.
 - Lists that need names from another feature (task lists, T11) use a JPQL DTO projection with an explicit join instead of `@EntityGraph`. SPEC allows both.
-- Adding a member loads the project's member ids first. That is fine for team-sized projects.
+- Members are added and removed with single SQL statements (T9), so concurrent changes don't conflict and the member set isn't loaded.

@@ -20,10 +20,22 @@ class ProjectAccess {
 
     /** Members (the owner is one) and admins. */
     Project requireMember(Long projectId, CurrentUser user) {
-        Project project = projects.findById(projectId).orElseThrow(() -> new NotFoundException("Project not found."));
+        Project project = find(projectId);
         if (!user.isAdmin() && !projects.isMember(projectId, user.id())) {
             throw new ForbiddenException("You are not a member of this project.");
         }
         return project;
+    }
+
+    Project requireOwnerOrAdmin(Long projectId, CurrentUser user) {
+        Project project = find(projectId);
+        if (!user.isAdmin() && !project.isOwnedBy(user.id())) {
+            throw new ForbiddenException("Only the project owner can do this.");
+        }
+        return project;
+    }
+
+    private Project find(Long projectId) {
+        return projects.findById(projectId).orElseThrow(() -> new NotFoundException("Project not found."));
     }
 }

@@ -8,7 +8,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -57,9 +56,14 @@ class Project {
         this.updatedAt = createdAt;
     }
 
-    @PreUpdate
-    void touch() {
-        updatedAt = now();
+    void update(String name, String description) {
+        this.name = name;
+        this.description = description;
+        this.updatedAt = now();
+    }
+
+    boolean isOwnedBy(Long userId) {
+        return ownerId.equals(userId);
     }
 
     /** PostgreSQL keeps microseconds, so the value we return now equals the one we read back later. */
