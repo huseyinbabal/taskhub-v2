@@ -13,7 +13,9 @@ record TaskFilter(
                 message = "must be dueDate, createdAt or priority, optionally followed by ,asc or ,desc")
         String sort) {
 
+    static final String NEWEST_FIRST = "createdAt,desc";
+
     TaskFilter {
-        sort = sort == null ? "createdAt,desc" : sort;
+        sort = sort == null ? NEWEST_FIRST : sort;
     }
 }

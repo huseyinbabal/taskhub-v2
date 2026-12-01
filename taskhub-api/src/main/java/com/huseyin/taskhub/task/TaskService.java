@@ -58,6 +58,12 @@ class TaskService {
         return PageResponse.from(listQuery.inProject(projectId, filter, page));
     }
 
+    /** Needs no access check: only members can be assigned, and leaving a project unassigns. */
+    @Transactional(readOnly = true)
+    public PageResponse<TaskListItemResponse> listAssignedTo(CurrentUser user, PageQuery page) {
+        return PageResponse.from(listQuery.assignedTo(user.id(), page));
+    }
+
     @Transactional
     public TaskResponse update(Long projectId, Long taskId, UpdateTaskRequest request, CurrentUser user) {
         access.requireMember(projectId, user);

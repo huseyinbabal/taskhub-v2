@@ -40,14 +40,21 @@ class TaskListQuery {
         putIfPresent(parameters, "status", filter.status());
         putIfPresent(parameters, "assigneeId", filter.assigneeId());
         putIfPresent(parameters, "priority", filter.priority());
+        return find(parameters, filter.sort(), pageQuery);
+    }
+
+    Page<TaskListItemResponse> assignedTo(Long userId, PageQuery pageQuery) {
+        return find(Map.of("assigneeId", userId), TaskFilter.NEWEST_FIRST, pageQuery);
+    }
+
+    private Page<TaskListItemResponse> find(Map<String, Object> parameters, String sort, PageQuery pageQuery) {
         Pageable page = pageQuery.toPageRequest(Sort.unsorted());
 
         List<String> conditions = new ArrayList<>();
         parameters.keySet().forEach(name -> conditions.add("t.%s = :%s".formatted(name, name)));
         String where = " where " + String.join(" and ", conditions);
 
-        List<TaskListItemResponse> rows = query(
-                        SELECT + where + orderBy(filter.sort()), TaskListItemResponse.class, parameters)
+        List<TaskListItemResponse> rows = query(SELECT + where + orderBy(sort), TaskListItemResponse.class, parameters)
                 .setFirstResult((int) page.getOffset())
                 .setMaxResults(page.getPageSize())
                 .getResultList();

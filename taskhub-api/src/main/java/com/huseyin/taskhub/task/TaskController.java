@@ -3,8 +3,11 @@ package com.huseyin.taskhub.task;
 import com.huseyin.taskhub.common.PageQuery;
 import com.huseyin.taskhub.common.PageResponse;
 import com.huseyin.taskhub.user.CurrentUser;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import java.net.URI;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -30,6 +33,8 @@ class TaskController {
         this.taskService = taskService;
     }
 
+    @Operation(summary = "Create a task")
+    @ApiResponse(responseCode = "201", useReturnTypeSchema = true)
     @PostMapping
     ResponseEntity<TaskResponse> create(
             @PathVariable Long projectId,
@@ -40,20 +45,23 @@ class TaskController {
         return ResponseEntity.created(location).body(created);
     }
 
+    @Operation(summary = "List a project's tasks, with filters and sorting")
     @GetMapping
     PageResponse<TaskListItemResponse> list(
             @PathVariable Long projectId,
-            @Valid TaskFilter filter,
-            @Valid PageQuery page,
+            @ParameterObject @Valid TaskFilter filter,
+            @ParameterObject @Valid PageQuery page,
             @AuthenticationPrincipal Jwt jwt) {
         return taskService.list(projectId, filter, page, CurrentUser.from(jwt));
     }
 
+    @Operation(summary = "Get a task")
     @GetMapping("/{taskId}")
     TaskResponse get(@PathVariable Long projectId, @PathVariable Long taskId, @AuthenticationPrincipal Jwt jwt) {
         return taskService.get(projectId, taskId, CurrentUser.from(jwt));
     }
 
+    @Operation(summary = "Replace a task's fields; needs the version last read")
     @PutMapping("/{taskId}")
     TaskResponse update(
             @PathVariable Long projectId,
@@ -63,6 +71,7 @@ class TaskController {
         return taskService.update(projectId, taskId, request, CurrentUser.from(jwt));
     }
 
+    @Operation(summary = "Change a task's status")
     @PatchMapping("/{taskId}/status")
     TaskResponse changeStatus(
             @PathVariable Long projectId,
@@ -72,6 +81,7 @@ class TaskController {
         return taskService.changeStatus(projectId, taskId, request.status(), CurrentUser.from(jwt));
     }
 
+    @Operation(summary = "Delete a task (project owner, admin or the task's creator)")
     @DeleteMapping("/{taskId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@PathVariable Long projectId, @PathVariable Long taskId, @AuthenticationPrincipal Jwt jwt) {

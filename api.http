@@ -1,7 +1,7 @@
 # TaskHub API walkthrough. Run it top to bottom with the IntelliJ HTTP Client, or from the command line:
 #   docker run --rm -v "$PWD":/workdir jetbrains/intellij-http-client -D -e dev -v http-client.env.json api.http
 # Start the app first (see CLAUDE.md). Every run registers two new users, so it can be repeated.
-# T14 extends this file with the task endpoints.
+# The last steps delete what it created, except the two users.
 
 ### Register the owner
 < {%
@@ -120,4 +120,135 @@ Authorization: Bearer {{mateToken}}
         client.assert(response.status === 200, "status " + response.status);
         client.assert(response.body.totalElements === 1);
     });
+%}
+
+### Create a task for the teammate
+POST {{baseUrl}}/api/v1/projects/{{projectId}}/tasks
+Authorization: Bearer {{ownerToken}}
+Content-Type: application/json
+
+{"title": "Write the copy", "description": "Landing page", "priority": "HIGH", "assigneeId": {{mateId}}, "dueDate": "2099-12-31"}
+
+> {%
+    client.test("201", () => client.assert(response.status === 201, "status " + response.status));
+    client.global.set("taskId", response.body.id);
+%}
+
+### Get the task
+GET {{baseUrl}}/api/v1/projects/{{projectId}}/tasks/{{taskId}}
+Authorization: Bearer {{mateToken}}
+
+> {%
+    client.test("200", () => client.assert(response.status === 200, "status " + response.status));
+%}
+
+### List tasks: filtered and sorted
+GET {{baseUrl}}/api/v1/projects/{{projectId}}/tasks?status=TODO&assigneeId={{mateId}}&priority=HIGH&sort=dueDate,asc
+Authorization: Bearer {{ownerToken}}
+
+> {%
+    client.test("200", () => client.assert(response.status === 200, "status " + response.status));
+    client.test("one match", () => client.assert(response.body.totalElements === 1));
+%}
+
+### The teammate's assigned tasks
+GET {{baseUrl}}/api/v1/tasks?assignee=me
+Authorization: Bearer {{mateToken}}
+
+> {%
+    client.test("200", () => client.assert(response.status === 200, "status " + response.status));
+    client.test("one task", () => client.assert(response.body.totalElements === 1));
+%}
+
+### Update the task
+PUT {{baseUrl}}/api/v1/projects/{{projectId}}/tasks/{{taskId}}
+Authorization: Bearer {{mateToken}}
+Content-Type: application/json
+
+{"title": "Write better copy", "priority": "MEDIUM", "assigneeId": {{mateId}}, "version": 0}
+
+> {%
+    client.test("200", () => client.assert(response.status === 200, "status " + response.status));
+%}
+
+### Update it again with the old version
+PUT {{baseUrl}}/api/v1/projects/{{projectId}}/tasks/{{taskId}}
+Authorization: Bearer {{mateToken}}
+Content-Type: application/json
+
+{"title": "Too late", "priority": "LOW", "version": 0}
+
+> {%
+    client.test("409", () => client.assert(response.status === 409, "status " + response.status));
+%}
+
+### Change the status
+PATCH {{baseUrl}}/api/v1/projects/{{projectId}}/tasks/{{taskId}}/status
+Authorization: Bearer {{mateToken}}
+Content-Type: application/json
+
+{"status": "IN_PROGRESS"}
+
+> {%
+    client.test("200", () => client.assert(response.status === 200, "status " + response.status));
+%}
+
+### The teammate can't delete the owner's task
+DELETE {{baseUrl}}/api/v1/projects/{{projectId}}/tasks/{{taskId}}
+Authorization: Bearer {{mateToken}}
+
+> {%
+    client.test("403", () => client.assert(response.status === 403, "status " + response.status));
+%}
+
+### Rename the project
+PUT {{baseUrl}}/api/v1/projects/{{projectId}}
+Authorization: Bearer {{ownerToken}}
+Content-Type: application/json
+
+{"name": "Website relaunch 2"}
+
+> {%
+    client.test("200", () => client.assert(response.status === 200, "status " + response.status));
+%}
+
+### Remove the teammate
+DELETE {{baseUrl}}/api/v1/projects/{{projectId}}/members/{{mateId}}
+Authorization: Bearer {{ownerToken}}
+
+> {%
+    client.test("204", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### Their task is unassigned
+GET {{baseUrl}}/api/v1/projects/{{projectId}}/tasks/{{taskId}}
+Authorization: Bearer {{ownerToken}}
+
+> {%
+    client.test("200", () => client.assert(response.status === 200, "status " + response.status));
+    client.test("no assignee", () => client.assert(response.body.assigneeId === null));
+%}
+
+### Delete the task
+DELETE {{baseUrl}}/api/v1/projects/{{projectId}}/tasks/{{taskId}}
+Authorization: Bearer {{ownerToken}}
+
+> {%
+    client.test("204", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### Delete the project
+DELETE {{baseUrl}}/api/v1/projects/{{projectId}}
+Authorization: Bearer {{ownerToken}}
+
+> {%
+    client.test("204", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### It is gone
+GET {{baseUrl}}/api/v1/projects/{{projectId}}
+Authorization: Bearer {{ownerToken}}
+
+> {%
+    client.test("404", () => client.assert(response.status === 404, "status " + response.status));
 %}

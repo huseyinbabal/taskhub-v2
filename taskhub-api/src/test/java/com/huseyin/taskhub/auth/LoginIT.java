@@ -192,9 +192,8 @@ class LoginIT {
     void publicRoutesNeedNoToken() throws Exception {
         // Registration and login are exercised without a token throughout this class.
         mvc.perform(get("/actuator/health/liveness")).andExpect(status().isOk());
-        // Not served until T14, so 404 (not 401) proves that the security rule lets them through.
-        mvc.perform(get("/v3/api-docs")).andExpect(status().isNotFound());
-        mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isNotFound());
+        mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
+        mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
     }
 
     @Test
