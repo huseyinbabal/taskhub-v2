@@ -1,0 +1,123 @@
+# TaskHub API walkthrough. Run it top to bottom with the IntelliJ HTTP Client, or from the command line:
+#   docker run --rm -v "$PWD":/workdir jetbrains/intellij-http-client -D -e dev -v http-client.env.json api.http
+# Start the app first (see CLAUDE.md). Every run registers two new users, so it can be repeated.
+# T14 extends this file with the task endpoints.
+
+### Register the owner
+< {%
+    client.global.set("suffix", $random.alphanumeric(8).toLowerCase());
+%}
+POST {{baseUrl}}/api/v1/auth/register
+Content-Type: application/json
+
+{"username": "owner-{{suffix}}", "email": "owner-{{suffix}}@example.com", "password": "correct-horse-battery"}
+
+> {%
+    client.test("201, MEMBER, no password hash", () => {
+        client.assert(response.status === 201, "status " + response.status);
+        client.assert(response.body.role === "MEMBER");
+        client.assert(response.body.passwordHash === undefined);
+    });
+%}
+
+### Register the teammate
+POST {{baseUrl}}/api/v1/auth/register
+Content-Type: application/json
+
+{"username": "mate-{{suffix}}", "email": "mate-{{suffix}}@example.com", "password": "correct-horse-battery"}
+
+> {%
+    client.test("201", () => client.assert(response.status === 201, "status " + response.status));
+    client.global.set("mateId", response.body.id);
+%}
+
+### Log in as the owner
+POST {{baseUrl}}/api/v1/auth/login
+Content-Type: application/json
+
+{"username": "owner-{{suffix}}", "password": "correct-horse-battery"}
+
+> {%
+    client.test("200 with a bearer token", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.tokenType === "Bearer");
+    });
+    client.global.set("ownerToken", response.body.accessToken);
+%}
+
+### Log in as the teammate
+POST {{baseUrl}}/api/v1/auth/login
+Content-Type: application/json
+
+{"username": "mate-{{suffix}}", "password": "correct-horse-battery"}
+
+> {%
+    client.test("200", () => client.assert(response.status === 200, "status " + response.status));
+    client.global.set("mateToken", response.body.accessToken);
+%}
+
+### My profile
+GET {{baseUrl}}/api/v1/users/me
+Authorization: Bearer {{ownerToken}}
+
+> {%
+    client.test("200", () => client.assert(response.status === 200, "status " + response.status));
+%}
+
+### Create a project
+POST {{baseUrl}}/api/v1/projects
+Authorization: Bearer {{ownerToken}}
+Content-Type: application/json
+
+{"name": "Website relaunch", "description": "Q1 goal"}
+
+> {%
+    client.test("201", () => client.assert(response.status === 201, "status " + response.status));
+    client.global.set("projectId", response.body.id);
+%}
+
+### The teammate has no access yet
+GET {{baseUrl}}/api/v1/projects/{{projectId}}
+Authorization: Bearer {{mateToken}}
+
+> {%
+    client.test("403", () => client.assert(response.status === 403, "status " + response.status));
+%}
+
+### Add the teammate
+POST {{baseUrl}}/api/v1/projects/{{projectId}}/members
+Authorization: Bearer {{ownerToken}}
+Content-Type: application/json
+
+{"userId": {{mateId}}}
+
+> {%
+    client.test("204", () => client.assert(response.status === 204, "status " + response.status));
+%}
+
+### Now the teammate can read it
+GET {{baseUrl}}/api/v1/projects/{{projectId}}
+Authorization: Bearer {{mateToken}}
+
+> {%
+    client.test("200", () => client.assert(response.status === 200, "status " + response.status));
+%}
+
+### But not delete it
+DELETE {{baseUrl}}/api/v1/projects/{{projectId}}
+Authorization: Bearer {{mateToken}}
+
+> {%
+    client.test("403", () => client.assert(response.status === 403, "status " + response.status));
+%}
+
+### The teammate's projects
+GET {{baseUrl}}/api/v1/projects?page=0&size=20
+Authorization: Bearer {{mateToken}}
+
+> {%
+    client.test("exactly this project", () => {
+        client.assert(response.status === 200, "status " + response.status);
+        client.assert(response.body.totalElements === 1);
+    });
+%}
