@@ -42,7 +42,7 @@ class ProjectService {
 
     @Transactional(readOnly = true)
     public ProjectResponse get(Long projectId, CurrentUser user) {
-        return ProjectResponse.from(access.requireMember(projectId, user));
+        return ProjectResponse.from(access.getForMember(projectId, user));
     }
 
     @Transactional
