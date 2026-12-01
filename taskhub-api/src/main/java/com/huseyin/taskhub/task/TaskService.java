@@ -1,6 +1,8 @@
 package com.huseyin.taskhub.task;
 
 import com.huseyin.taskhub.common.NotFoundException;
+import com.huseyin.taskhub.common.PageQuery;
+import com.huseyin.taskhub.common.PageResponse;
 import com.huseyin.taskhub.common.UnprocessableException;
 import com.huseyin.taskhub.project.ProjectAccess;
 import com.huseyin.taskhub.user.CurrentUser;
@@ -13,10 +15,12 @@ import org.springframework.transaction.annotation.Transactional;
 class TaskService {
 
     private final TaskRepository tasks;
+    private final TaskListQuery listQuery;
     private final ProjectAccess access;
 
-    TaskService(TaskRepository tasks, ProjectAccess access) {
+    TaskService(TaskRepository tasks, TaskListQuery listQuery, ProjectAccess access) {
         this.tasks = tasks;
+        this.listQuery = listQuery;
         this.access = access;
     }
 
@@ -39,6 +43,13 @@ class TaskService {
         return tasks.findByIdAndProjectId(taskId, projectId)
                 .map(TaskResponse::from)
                 .orElseThrow(() -> new NotFoundException("Task not found."));
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<TaskListItemResponse> list(
+            Long projectId, TaskFilter filter, PageQuery page, CurrentUser user) {
+        access.requireMember(projectId, user);
+        return PageResponse.from(listQuery.inProject(projectId, filter, page));
     }
 
     /**
