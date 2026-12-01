@@ -42,6 +42,11 @@ public class UserService {
         return users.findById(id).map(UserResponse::from).orElseThrow(() -> new NotFoundException("User not found."));
     }
 
+    @Transactional(readOnly = true)
+    public boolean exists(Long id) {
+        return users.existsById(id);
+    }
+
     /** For the login check only. The username must already be lower-case. */
     @Transactional(readOnly = true)
     public Optional<UserCredentials> findCredentials(String username) {
