@@ -9,6 +9,9 @@ spring:
       enabled: false
   jpa:
     open-in-view: false
+    hibernate:
+      # Flyway owns the schema (db/migration). Hibernate only checks that it matches.
+      ddl-auto: validate
 
 taskhub:
   security:
