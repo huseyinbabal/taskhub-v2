@@ -1,6 +1,7 @@
 package com.huseyin.taskhub;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -39,18 +40,18 @@ class ActuatorEndpointsIT {
 
     @Test
     void prometheusEndpointIsExposed() throws Exception {
-        mvc.perform(get("/actuator/prometheus"))
+        mvc.perform(get("/actuator/prometheus").with(jwt()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("jvm_memory_used_bytes")));
     }
 
     @Test
     void infoEndpointIsExposed() throws Exception {
-        mvc.perform(get("/actuator/info")).andExpect(status().isOk());
+        mvc.perform(get("/actuator/info").with(jwt())).andExpect(status().isOk());
     }
 
     @Test
     void otherActuatorEndpointsAreNotExposed() throws Exception {
-        mvc.perform(get("/actuator/env")).andExpect(status().isNotFound());
+        mvc.perform(get("/actuator/env").with(jwt())).andExpect(status().isNotFound());
     }
 }
