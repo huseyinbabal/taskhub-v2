@@ -21,6 +21,10 @@ taskhub:
   cors:
     allowed-origins: []
 
+springdoc:
+  # OpenApiConfig documents errors once; don't derive responses from the exception handler as well.
+  override-with-generic-response: false
+
 management:
   endpoints:
     web:

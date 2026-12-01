@@ -1,5 +1,6 @@
 package com.huseyin.taskhub.user;
 
+import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,6 +17,7 @@ class UserController {
         this.userService = userService;
     }
 
+    @Operation(summary = "Get the caller's profile")
     @GetMapping("/me")
     UserResponse me(@AuthenticationPrincipal Jwt jwt) {
         return userService.get(Long.valueOf(jwt.getSubject()));
