@@ -5,6 +5,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.TypeMismatchException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -45,6 +46,12 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler({AccessDeniedException.class, AuthenticationException.class})
     void leaveToSecurityFilterChain(RuntimeException ex) {
         throw ex;
+    }
+
+    /** Two requests changed the same row at the same time, and this one came second. */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    ProblemDetail handleConcurrentChange(OptimisticLockingFailureException ex) {
+        return handleDomain(new ConflictException("The resource was changed by another request."));
     }
 
     @ExceptionHandler(Exception.class)

@@ -40,6 +40,10 @@ public class ProjectAccess {
         return project;
     }
 
+    public boolean isOwnerOrAdmin(Long projectId, CurrentUser user) {
+        return user.isAdmin() || find(projectId).isOwnedBy(user.id());
+    }
+
     private Project find(Long projectId) {
         return projects.findById(projectId).orElseThrow(() -> new NotFoundException("Project not found."));
     }

@@ -12,9 +12,14 @@ import jakarta.persistence.Version;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import org.hibernate.annotations.DynamicUpdate;
 
-/** Projects and users are referenced by id (ADR 0002). */
+/**
+ * Projects and users are referenced by id (ADR 0002). Updates write changed columns only: the database itself clears
+ * {@code assignee_id} when a member leaves, and an unrelated update must not write the old value back.
+ */
 @Entity
+@DynamicUpdate
 @Table(name = "tasks")
 class Task {
 
@@ -73,9 +78,27 @@ class Task {
         this.assigneeId = assigneeId;
         this.dueDate = dueDate;
         this.createdBy = createdBy;
-        // PostgreSQL keeps microseconds, so the value we return now equals the one we read back later.
-        this.createdAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        this.createdAt = now();
         this.updatedAt = createdAt;
+    }
+
+    void update(String title, String description, TaskPriority priority, Long assigneeId, LocalDate dueDate) {
+        this.title = title;
+        this.description = description;
+        this.priority = priority;
+        this.assigneeId = assigneeId;
+        this.dueDate = dueDate;
+        this.updatedAt = now();
+    }
+
+    void changeStatus(TaskStatus status) {
+        this.status = status;
+        this.updatedAt = now();
+    }
+
+    /** PostgreSQL keeps microseconds, so the value we return now equals the one we read back later. */
+    private static Instant now() {
+        return Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
     Long getId() {
