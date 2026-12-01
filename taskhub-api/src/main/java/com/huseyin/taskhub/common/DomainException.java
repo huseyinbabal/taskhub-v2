@@ -8,7 +8,11 @@ import org.springframework.http.HttpStatus;
  * becomes the client-visible {@code detail}, so it must never contain secrets or internals.
  */
 public abstract sealed class DomainException extends RuntimeException
-        permits NotFoundException, ConflictException, ForbiddenException, UnprocessableException {
+        permits UnauthorizedException,
+                NotFoundException,
+                ConflictException,
+                ForbiddenException,
+                UnprocessableException {
 
     private final HttpStatus status;
     private final URI type;

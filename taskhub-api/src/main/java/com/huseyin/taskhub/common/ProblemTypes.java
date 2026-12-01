@@ -10,6 +10,7 @@ public final class ProblemTypes {
 
     private static final String PREFIX = "urn:taskhub:problem:";
 
+    public static final URI UNAUTHORIZED = URI.create(PREFIX + "unauthorized");
     public static final URI NOT_FOUND = URI.create(PREFIX + "not-found");
     public static final URI CONFLICT = URI.create(PREFIX + "conflict");
     public static final URI FORBIDDEN = URI.create(PREFIX + "forbidden");

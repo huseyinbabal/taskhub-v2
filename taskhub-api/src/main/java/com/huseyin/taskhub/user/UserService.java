@@ -1,6 +1,8 @@
 package com.huseyin.taskhub.user;
 
 import com.huseyin.taskhub.common.ConflictException;
+import com.huseyin.taskhub.common.NotFoundException;
+import java.util.Optional;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -33,6 +35,17 @@ public class UserService {
             // Two concurrent requests can both pass the checks above. The unique constraints decide.
             throw asConflict(ex);
         }
+    }
+
+    @Transactional(readOnly = true)
+    public UserResponse get(Long id) {
+        return users.findById(id).map(UserResponse::from).orElseThrow(() -> new NotFoundException("User not found."));
+    }
+
+    /** For the login check only. The username must already be lower-case. */
+    @Transactional(readOnly = true)
+    public Optional<UserCredentials> findCredentials(String username) {
+        return users.findByUsername(username).map(UserCredentials::from);
     }
 
     private static RuntimeException asConflict(DataIntegrityViolationException ex) {

@@ -58,6 +58,10 @@ class User {
         return email;
     }
 
+    String getPasswordHash() {
+        return passwordHash;
+    }
+
     Role getRole() {
         return role;
     }

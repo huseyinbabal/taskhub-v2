@@ -9,20 +9,26 @@ import java.util.Locale;
 
 /** Username and email are lower-cased before validation, so they are unique regardless of case. */
 record RegisterRequest(
-        @NotNull
-        @Pattern(regexp = "[a-z0-9._-]{3,50}", message = "must be 3 to 50 characters: letters, digits, '.', '_' or '-'")
+        @NotNull @Pattern(regexp = USERNAME_REGEXP, message = USERNAME_MESSAGE)
         String username,
 
         @NotBlank @Email @Size(max = 254) String email,
-        // BCrypt rejects input over 72 bytes.
-        @NotBlank @Size(min = 8) @MaxBytes(72) String password) {
+
+        @NotBlank @Size(min = 8) @MaxBytes(PASSWORD_MAX_BYTES)
+        String password) {
+
+    static final String USERNAME_REGEXP = "[a-z0-9._-]{3,50}";
+    static final String USERNAME_MESSAGE = "must be 3 to 50 characters: letters, digits, '.', '_' or '-'";
+
+    /** BCrypt refuses to hash more than this, and ignores anything beyond it when matching. */
+    static final int PASSWORD_MAX_BYTES = 72;
 
     RegisterRequest {
         username = lowerCase(username);
         email = lowerCase(email);
     }
 
-    private static String lowerCase(String value) {
+    static String lowerCase(String value) {
         return value == null ? null : value.toLowerCase(Locale.ROOT);
     }
 
