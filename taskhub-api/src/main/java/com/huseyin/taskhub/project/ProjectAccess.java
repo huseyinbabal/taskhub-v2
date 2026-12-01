@@ -10,7 +10,7 @@ import org.springframework.stereotype.Component;
  * access is 403 (SPEC § Session 2, Security rules).
  */
 @Component
-class ProjectAccess {
+public class ProjectAccess {
 
     private final ProjectRepository projects;
 
@@ -19,7 +19,11 @@ class ProjectAccess {
     }
 
     /** Members (the owner is one) and admins. */
-    Project requireMember(Long projectId, CurrentUser user) {
+    public void requireMember(Long projectId, CurrentUser user) {
+        getForMember(projectId, user);
+    }
+
+    Project getForMember(Long projectId, CurrentUser user) {
         Project project = find(projectId);
         if (!user.isAdmin() && !projects.isMember(projectId, user.id())) {
             throw new ForbiddenException("You are not a member of this project.");
