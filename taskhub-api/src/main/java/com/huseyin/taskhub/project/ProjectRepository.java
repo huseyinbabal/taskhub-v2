@@ -1,5 +1,6 @@
 package com.huseyin.taskhub.project;
 
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -12,8 +13,10 @@ interface ProjectRepository extends JpaRepository<Project, Long> {
     @Query("select p from Project p where :userId member of p.memberIds")
     Page<Project> findByMember(Long userId, Pageable pageable);
 
-    @Query("select count(p) > 0 from Project p where p.id = :projectId and :userId member of p.memberIds")
-    boolean isMember(Long projectId, Long userId);
+    /** Empty when the project doesn't exist. */
+    @Query(
+            "select case when :userId member of p.memberIds then true else false end from Project p where p.id = :projectId")
+    Optional<Boolean> findMembership(Long projectId, Long userId);
 
     /** Memberships go with it (ON DELETE CASCADE). */
     @Modifying

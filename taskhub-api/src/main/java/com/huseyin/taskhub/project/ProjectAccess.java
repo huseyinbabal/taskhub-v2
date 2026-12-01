@@ -18,17 +18,18 @@ public class ProjectAccess {
         this.projects = projects;
     }
 
-    /** Members (the owner is one) and admins. */
+    /** Members (the owner is one) and admins. Runs a single query, because it guards every task request. */
     public void requireMember(Long projectId, CurrentUser user) {
-        getForMember(projectId, user);
+        boolean isMember = projects.findMembership(projectId, user.id())
+                .orElseThrow(() -> new NotFoundException("Project not found."));
+        if (!isMember && !user.isAdmin()) {
+            throw new ForbiddenException("You are not a member of this project.");
+        }
     }
 
     Project getForMember(Long projectId, CurrentUser user) {
-        Project project = find(projectId);
-        if (!user.isAdmin() && !projects.isMember(projectId, user.id())) {
-            throw new ForbiddenException("You are not a member of this project.");
-        }
-        return project;
+        requireMember(projectId, user);
+        return find(projectId);
     }
 
     Project requireOwnerOrAdmin(Long projectId, CurrentUser user) {

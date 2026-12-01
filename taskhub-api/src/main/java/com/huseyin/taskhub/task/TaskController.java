@@ -1,5 +1,7 @@
 package com.huseyin.taskhub.task;
 
+import com.huseyin.taskhub.common.PageQuery;
+import com.huseyin.taskhub.common.PageResponse;
 import com.huseyin.taskhub.user.CurrentUser;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -31,6 +33,15 @@ class TaskController {
         TaskResponse created = taskService.create(projectId, request, CurrentUser.from(jwt));
         URI location = URI.create("/api/v1/projects/%d/tasks/%d".formatted(projectId, created.id()));
         return ResponseEntity.created(location).body(created);
+    }
+
+    @GetMapping
+    PageResponse<TaskListItemResponse> list(
+            @PathVariable Long projectId,
+            @Valid TaskFilter filter,
+            @Valid PageQuery page,
+            @AuthenticationPrincipal Jwt jwt) {
+        return taskService.list(projectId, filter, page, CurrentUser.from(jwt));
     }
 
     @GetMapping("/{taskId}")
