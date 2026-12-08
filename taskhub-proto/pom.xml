@@ -13,6 +13,11 @@
     <name>taskhub-proto</name>
     <description>gRPC contract (notification.proto) and generated stubs</description>
 
+    <properties>
+        <!-- Only generated code lives here; the contract test checks the descriptor, not coverage. -->
+        <jacoco.skip>true</jacoco.skip>
+    </properties>
+
     <dependencies>
         <!-- Versions come from the grpc and protobuf BOMs imported by the Spring Boot BOM. -->
         <dependency>
