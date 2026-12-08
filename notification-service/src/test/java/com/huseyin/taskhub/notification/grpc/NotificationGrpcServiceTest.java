@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
+import com.huseyin.taskhub.notification.config.NotificationProperties;
 import com.huseyin.taskhub.notification.subscription.SubscriberRegistry;
 import com.huseyin.taskhub.proto.notification.v1.NotificationServiceGrpc;
 import com.huseyin.taskhub.proto.notification.v1.NotificationServiceGrpc.NotificationServiceBlockingStub;
@@ -45,7 +46,7 @@ class NotificationGrpcServiceTest {
     void startServer() throws Exception {
         String name = InProcessServerBuilder.generateName();
         server = InProcessServerBuilder.forName(name)
-                .addService(new NotificationGrpcService(registry))
+                .addService(new NotificationGrpcService(registry, new NotificationProperties(256)))
                 .build()
                 .start();
         channel = InProcessChannelBuilder.forName(name).build();

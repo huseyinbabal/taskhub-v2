@@ -2,6 +2,7 @@ package com.huseyin.taskhub.notification.subscription;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
@@ -68,6 +69,21 @@ class SubscriberRegistryTest {
         assertThat(registry.size()).isEqualTo(1);
     }
 
+    @Test
+    void closeAllEndsEveryStreamWithUnavailableAndEmptiesTheRegistry() {
+        ServerCallStreamObserver<TaskEvent> first = observer();
+        ServerCallStreamObserver<TaskEvent> second = observer();
+        registry.add(subscription(first));
+        registry.add(subscription(second));
+
+        registry.closeAll(Status.UNAVAILABLE);
+
+        for (ServerCallStreamObserver<TaskEvent> stream : List.of(first, second)) {
+            verify(stream).onError(argThat(t -> Status.fromThrowable(t).getCode() == Status.Code.UNAVAILABLE));
+        }
+        assertThat(registry.size()).isZero();
+    }
+
     /** StreamObserver is not thread-safe: concurrent publishers must never call onNext on one stream at once. */
     @Test
     void concurrentPublishersNeverOverlapOnOneStream() throws Exception {
@@ -115,11 +131,13 @@ class SubscriberRegistryTest {
     }
 
     private static Subscription subscription(ServerCallStreamObserver<TaskEvent> observer) {
-        return new Subscription(SubscriptionFilter.from(SubscribeRequest.getDefaultInstance()), observer);
+        return new Subscription(SubscriptionFilter.from(SubscribeRequest.getDefaultInstance()), observer, 10_000);
     }
 
     @SuppressWarnings("unchecked")
     private static ServerCallStreamObserver<TaskEvent> observer() {
-        return mock(ServerCallStreamObserver.class);
+        ServerCallStreamObserver<TaskEvent> observer = mock(ServerCallStreamObserver.class);
+        when(observer.isReady()).thenReturn(true);
+        return observer;
     }
 }
