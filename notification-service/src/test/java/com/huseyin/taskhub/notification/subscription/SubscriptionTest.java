@@ -9,11 +9,11 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.huseyin.taskhub.proto.notification.v1.SubscribeRequest;
 import com.huseyin.taskhub.proto.notification.v1.TaskEvent;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import io.grpc.stub.ServerCallStreamObserver;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -21,7 +21,7 @@ import org.mockito.InOrder;
 
 class SubscriptionTest {
 
-    private static final SubscriptionFilter ANY = SubscriptionFilter.from(SubscribeRequest.getDefaultInstance());
+    private static final SubscriptionFilter ANY = new SubscriptionFilter(Set.of(1L), null);
 
     private ServerCallStreamObserver<TaskEvent> stream;
     private Runnable onReady;

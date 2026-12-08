@@ -24,6 +24,16 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-grpc-server</artifactId>
         </dependency>
+        <!-- Verifies subscriber JWTs (HS256, same key as taskhub-api). Only the JOSE part, no web security. -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-oauth2-jose</artifactId>
+        </dependency>
+        <!-- Asks taskhub-api which projects a subscriber belongs to (ADR 0003). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-restclient</artifactId>
+        </dependency>
         <!-- Web + Actuator serve the Kubernetes health probes and metrics on server.port. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

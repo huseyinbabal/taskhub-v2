@@ -15,3 +15,11 @@ taskhub:
     # Events buffered per subscriber stream while the client isn't reading; overflow ends the stream with
     # RESOURCE_EXHAUSTED.
     subscriber-buffer-size: 256
+  security:
+    jwt:
+      # Same HS256 key as taskhub-api; verifies subscriber tokens. No default: it only comes from the environment.
+      secret: ${JWT_SECRET:}
+  task-api:
+    # Subscriber membership check (ADR 0003).
+    base-url: ${TASK_API_URL:http://localhost:8080}
+    timeout: 2s

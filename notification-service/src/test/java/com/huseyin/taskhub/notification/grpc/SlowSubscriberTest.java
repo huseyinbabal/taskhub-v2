@@ -12,6 +12,7 @@ import com.huseyin.taskhub.proto.notification.v1.TaskEvent;
 import com.huseyin.taskhub.proto.notification.v1.TaskEventType;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
+import io.grpc.ServerInterceptors;
 import io.grpc.Status;
 import io.grpc.inprocess.InProcessChannelBuilder;
 import io.grpc.inprocess.InProcessServerBuilder;
@@ -47,7 +48,12 @@ class SlowSubscriberTest {
     void startServer() throws Exception {
         String name = InProcessServerBuilder.generateName();
         server = InProcessServerBuilder.forName(name)
-                .addService(new NotificationGrpcService(registry, new NotificationProperties(BUFFER)))
+                .addService(ServerInterceptors.intercept(
+                        new NotificationGrpcService(
+                                registry,
+                                new NotificationProperties(BUFFER),
+                                TestAuthentication.MEMBER_OF_ANY_REQUESTED),
+                        TestAuthentication.asUser(1)))
                 .build()
                 .start();
         channel = InProcessChannelBuilder.forName(name).build();

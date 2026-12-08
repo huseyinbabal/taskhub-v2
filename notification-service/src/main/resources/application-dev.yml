@@ -1,0 +1,10 @@
+# Local development (./mvnw -pl notification-service spring-boot:run -Dspring-boot.run.profiles=dev).
+taskhub:
+  security:
+    jwt:
+      # Must match taskhub-api's application-dev.yml. Local development only, never reuse it elsewhere.
+      secret: dev-only-insecure-jwt-secret-change-me-0123456789
+
+logging:
+  level:
+    com.huseyin.taskhub: DEBUG

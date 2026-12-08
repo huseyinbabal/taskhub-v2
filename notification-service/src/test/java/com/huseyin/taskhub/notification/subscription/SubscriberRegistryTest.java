@@ -10,12 +10,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.huseyin.taskhub.proto.notification.v1.SubscribeRequest;
 import com.huseyin.taskhub.proto.notification.v1.TaskEvent;
 import io.grpc.Status;
 import io.grpc.stub.ServerCallStreamObserver;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -131,7 +131,7 @@ class SubscriberRegistryTest {
     }
 
     private static Subscription subscription(ServerCallStreamObserver<TaskEvent> observer) {
-        return new Subscription(SubscriptionFilter.from(SubscribeRequest.getDefaultInstance()), observer, 10_000);
+        return new Subscription(new SubscriptionFilter(Set.of(1L), null), observer, 10_000);
     }
 
     @SuppressWarnings("unchecked")
