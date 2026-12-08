@@ -12,6 +12,12 @@ spring:
     hibernate:
       # Flyway owns the schema (db/migration). Hibernate only checks that it matches.
       ddl-auto: validate
+  grpc:
+    client:
+      channel:
+        notification:
+          # Plaintext outside the cluster; in the cluster Istio adds mTLS (SPEC § Session 3).
+          target: ${NOTIFICATION_SERVICE_TARGET:localhost:9090}
 
 taskhub:
   security:
@@ -20,6 +26,9 @@ taskhub:
       ttl: 1h
   cors:
     allowed-origins: []
+  notification:
+    # Per-call deadline for PublishTaskEvent. Publishing is best effort (SPEC § Session 3).
+    deadline: 500ms
 
 springdoc:
   # OpenApiConfig documents errors once; don't derive responses from the exception handler as well.
