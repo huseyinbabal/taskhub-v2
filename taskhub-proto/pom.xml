@@ -11,5 +11,34 @@
 
     <artifactId>taskhub-proto</artifactId>
     <name>taskhub-proto</name>
-    <description>gRPC contract (notification.proto) and generated stubs — populated in T15</description>
+    <description>gRPC contract (notification.proto) and generated stubs</description>
+
+    <dependencies>
+        <!-- Versions come from the grpc and protobuf BOMs imported by the Spring Boot BOM. -->
+        <dependency>
+            <groupId>io.grpc</groupId>
+            <artifactId>grpc-protobuf</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.grpc</groupId>
+            <artifactId>grpc-stub</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- Configured by spring-boot-starter-parent: protoc and protoc-gen-grpc-java at the BOM versions.
+                 Sources: src/main/proto. -->
+            <plugin>
+                <groupId>io.github.ascopes</groupId>
+                <artifactId>protobuf-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
 </project>

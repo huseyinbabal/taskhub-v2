@@ -1,7 +1,11 @@
 spring:
   application:
     name: notification-service
+  grpc:
+    server:
+      # NotificationService plus the standard gRPC health and reflection services.
+      port: 9090
 
 server:
-  # taskhub-api owns 8080 locally.
+  # taskhub-api owns 8080 locally. This port serves Actuator (probes, metrics).
   port: 8081
