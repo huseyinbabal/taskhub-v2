@@ -1,12 +1,11 @@
 package com.huseyin.taskhub.notification.subscription;
 
-import com.huseyin.taskhub.proto.notification.v1.SubscribeRequest;
 import com.huseyin.taskhub.proto.notification.v1.TaskEvent;
 import java.util.Set;
 
 /**
- * What a subscriber asked for. Project ids and assignee are combined with AND. No project ids means any project; no
- * assignee means any assignee, including unassigned tasks.
+ * What a stream receives: events of the allowed projects (already narrowed to the subscriber's memberships, ADR 0003;
+ * an empty set allows nothing), and, when an assignee is set, only that assignee's tasks.
  */
 public record SubscriptionFilter(Set<Long> projectIds, Long assigneeId) {
 
@@ -14,13 +13,8 @@ public record SubscriptionFilter(Set<Long> projectIds, Long assigneeId) {
         projectIds = Set.copyOf(projectIds);
     }
 
-    public static SubscriptionFilter from(SubscribeRequest request) {
-        return new SubscriptionFilter(
-                Set.copyOf(request.getProjectIdsList()), request.hasAssigneeId() ? request.getAssigneeId() : null);
-    }
-
     public boolean matches(TaskEvent event) {
-        if (!projectIds.isEmpty() && !projectIds.contains(event.getProjectId())) {
+        if (!projectIds.contains(event.getProjectId())) {
             return false;
         }
         return assigneeId == null || (event.hasAssigneeId() && event.getAssigneeId() == assigneeId);

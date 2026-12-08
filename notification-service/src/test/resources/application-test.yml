@@ -1,6 +1,13 @@
-# Test profile, activated for every Surefire/Failsafe run (see the parent pom.xml).
+# Test profile, activated for every Surefire/Failsafe run (see the parent pom.xml). It lives in
+# src/test so these throwaway values never ship in the application jar.
 spring:
   grpc:
     server:
       # Random free port, so tests never clash with a locally running notification-service on 9090.
       port: 0
+
+taskhub:
+  security:
+    jwt:
+      # Same throwaway key as taskhub-api's test profile (see TestTokens).
+      secret: test-only-insecure-jwt-secret-0123456789abcdef

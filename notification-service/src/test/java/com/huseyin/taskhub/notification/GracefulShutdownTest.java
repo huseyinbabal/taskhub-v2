@@ -3,20 +3,27 @@ package com.huseyin.taskhub.notification;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.huseyin.taskhub.notification.membership.ProjectMembership;
 import com.huseyin.taskhub.notification.subscription.SubscriberRegistry;
 import com.huseyin.taskhub.proto.notification.v1.NotificationServiceGrpc;
 import com.huseyin.taskhub.proto.notification.v1.SubscribeRequest;
 import com.huseyin.taskhub.proto.notification.v1.TaskEvent;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
+import io.grpc.Metadata;
 import io.grpc.Status;
+import io.grpc.stub.MetadataUtils;
 import io.grpc.stub.StreamObserver;
 import java.time.Duration;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 
 /**
  * Stopping the real application ends open subscriber streams with UNAVAILABLE right away, so clients reconnect and the
@@ -26,7 +33,8 @@ class GracefulShutdownTest {
 
     @Test
     void shutdownEndsOpenStreamsWithUnavailable() throws Exception {
-        ConfigurableApplicationContext app = new SpringApplicationBuilder(NotificationServiceApplication.class)
+        ConfigurableApplicationContext app = new SpringApplicationBuilder(
+                        NotificationServiceApplication.class, AnyProjectMembership.class)
                 .run("--server.port=0", "--spring.grpc.server.port=0");
         int port = app.getEnvironment().getRequiredProperty("local.grpc.server.port", Integer.class);
         SubscriberRegistry registry = app.getBean(SubscriberRegistry.class);
@@ -35,7 +43,12 @@ class GracefulShutdownTest {
                 .build();
         AtomicReference<Throwable> error = new AtomicReference<>();
         try {
+            Metadata headers = new Metadata();
+            headers.put(
+                    Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER),
+                    "Bearer " + TestTokens.forUser(1));
             NotificationServiceGrpc.newStub(channel)
+                    .withInterceptors(MetadataUtils.newAttachHeadersInterceptor(headers))
                     .subscribeTaskEvents(SubscribeRequest.getDefaultInstance(), new StreamObserver<TaskEvent>() {
                         @Override
                         public void onNext(TaskEvent event) {}
@@ -64,6 +77,16 @@ class GracefulShutdownTest {
         } finally {
             app.close();
             channel.shutdownNow().awaitTermination(5, TimeUnit.SECONDS);
+        }
+    }
+
+    /** task-api isn't running here; the user may see any project. */
+    @Configuration(proxyBeanMethods = false)
+    static class AnyProjectMembership {
+        @Bean
+        @Primary
+        ProjectMembership anyProjectMembership() {
+            return (token, requested) -> requested.isEmpty() ? Set.of(1L) : requested;
         }
     }
 }

@@ -17,6 +17,7 @@ import com.huseyin.taskhub.proto.notification.v1.TaskStatus;
 import io.grpc.Context;
 import io.grpc.ManagedChannel;
 import io.grpc.Server;
+import io.grpc.ServerInterceptors;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import io.grpc.inprocess.InProcessChannelBuilder;
@@ -46,7 +47,10 @@ class NotificationGrpcServiceTest {
     void startServer() throws Exception {
         String name = InProcessServerBuilder.generateName();
         server = InProcessServerBuilder.forName(name)
-                .addService(new NotificationGrpcService(registry, new NotificationProperties(256)))
+                .addService(ServerInterceptors.intercept(
+                        new NotificationGrpcService(
+                                registry, new NotificationProperties(256), TestAuthentication.MEMBER_OF_ANY_REQUESTED),
+                        TestAuthentication.asUser(1)))
                 .build()
                 .start();
         channel = InProcessChannelBuilder.forName(name).build();
