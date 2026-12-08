@@ -9,3 +9,9 @@ spring:
 server:
   # taskhub-api owns 8080 locally. This port serves Actuator (probes, metrics).
   port: 8081
+
+taskhub:
+  notification:
+    # Events buffered per subscriber stream while the client isn't reading; overflow ends the stream with
+    # RESOURCE_EXHAUSTED.
+    subscriber-buffer-size: 256

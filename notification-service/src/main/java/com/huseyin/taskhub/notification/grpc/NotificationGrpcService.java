@@ -1,5 +1,6 @@
 package com.huseyin.taskhub.notification.grpc;
 
+import com.huseyin.taskhub.notification.config.NotificationProperties;
 import com.huseyin.taskhub.notification.subscription.SubscriberRegistry;
 import com.huseyin.taskhub.notification.subscription.Subscription;
 import com.huseyin.taskhub.notification.subscription.SubscriptionFilter;
@@ -21,9 +22,11 @@ import org.springframework.grpc.server.service.GrpcService;
 public class NotificationGrpcService extends NotificationServiceGrpc.NotificationServiceImplBase {
 
     private final SubscriberRegistry registry;
+    private final NotificationProperties properties;
 
-    public NotificationGrpcService(SubscriberRegistry registry) {
+    public NotificationGrpcService(SubscriberRegistry registry, NotificationProperties properties) {
         this.registry = registry;
+        this.properties = properties;
     }
 
     @Override
@@ -49,7 +52,8 @@ public class NotificationGrpcService extends NotificationServiceGrpc.Notificatio
             return;
         }
         ServerCallStreamObserver<TaskEvent> stream = (ServerCallStreamObserver<TaskEvent>) response;
-        Subscription subscription = new Subscription(SubscriptionFilter.from(request), stream);
+        Subscription subscription =
+                new Subscription(SubscriptionFilter.from(request), stream, properties.subscriberBufferSize());
         // Register the handler before adding, so a cancel can never leave the subscription behind.
         stream.setOnCancelHandler(() -> registry.remove(subscription));
         registry.add(subscription);
