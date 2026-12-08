@@ -9,6 +9,7 @@ If a request conflicts with SPEC.md, stop and ask. Don't silently diverge.
 ```bash
 # Run everything with JDK 25 (check: java -version)
 ./mvnw clean verify                 # full gate: unit + slice + *IT (Testcontainers, needs Docker) + Spotless
+./mvnw verify -Pcoverage            # same gate + HTML reports at */target/site/jacoco/index.html
 ./mvnw test                         # fast loop: *Test only, no Docker
 ./mvnw -pl taskhub-api -am verify   # one module
 ./mvnw spotless:apply               # fix formatting before committing
