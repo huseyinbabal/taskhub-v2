@@ -12,6 +12,7 @@ If a request conflicts with SPEC.md, stop and ask. Don't silently diverge.
 ./mvnw verify -Pcoverage            # same gate + HTML reports at */target/site/jacoco/index.html
 ./mvnw test                         # fast loop: *Test only, no Docker
 ./mvnw -pl taskhub-api -am verify   # one module
+./mvnw -pl e2e-tests -am verify     # cross-service *E2EIT (builds both apps first)
 ./mvnw spotless:apply               # fix formatting before committing
 ./mvnw -pl taskhub-api spring-boot:run -Dspring-boot.run.profiles=dev   # starts Postgres via compose.yaml
 ./mvnw -pl notification-service spring-boot:run -Dspring-boot.run.profiles=dev   # gRPC :9090, needs taskhub-api for subscribe
@@ -19,7 +20,7 @@ If a request conflicts with SPEC.md, stop and ask. Don't silently diverge.
 
 ## Architecture
 
-- **Modules:** `taskhub-proto` (gRPC contract and stubs), `taskhub-api` (REST: identity and task-api), `notification-service` (gRPC server). There's no shared "common" module across apps. The only shared code is the proto.
+- **Modules:** `taskhub-proto` (gRPC contract and stubs), `taskhub-api` (REST: identity and task-api), `notification-service` (gRPC server), `e2e-tests` (test-only: starts both apps from their jars, ADR 0004). There's no shared "common" module across apps. The only shared code is the proto.
 - **Package by feature**, under `com.huseyin.taskhub`: `auth/`, `user/`, `project/`, `task/`, `notification/`, plus `common/` (errors, paging) and `config/`. Don't create top-level `controller/`, `service/` or `repository/` packages.
 - **Layering inside a feature:** `Controller → Service → Repository`.
   - Controllers handle HTTP mapping only. They take and return DTOs and hold no business rules.
@@ -40,7 +41,7 @@ If a request conflicts with SPEC.md, stop and ask. Don't silently diverge.
 
 ## Testing
 
-- `*Test` runs under Surefire (unit and slice tests, no Docker). `*IT` runs under Failsafe (`@SpringBootTest` plus Testcontainers Postgres 17 via `TestcontainersConfiguration`). `*E2EIT` is for the few tests that span both services.
+- `*Test` runs under Surefire (unit and slice tests, no Docker). `*IT` runs under Failsafe (`@SpringBootTest` plus Testcontainers Postgres 17 via `TestcontainersConfiguration`). `*E2EIT` is for the few tests that span both services; they live in `e2e-tests` and start the apps as processes (ADR 0004).
 - Real PostgreSQL only, never H2. Use Awaitility for asynchronous assertions, never `Thread.sleep`. Each test sets up its own data.
 - Write a failing test first, for features and bug fixes alike.
 - The JaCoCo gate (from T20): ≥ 80 % line coverage on services and ≥ 70 % per module.

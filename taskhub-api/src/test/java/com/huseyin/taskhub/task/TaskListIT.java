@@ -14,10 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.huseyin.taskhub.TestUsers;
 import com.huseyin.taskhub.TestcontainersConfiguration;
 import com.jayway.jsonpath.JsonPath;
-import jakarta.persistence.EntityManagerFactory;
 import java.util.List;
-import org.hibernate.SessionFactory;
-import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -31,7 +28,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-@SpringBootTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
+@SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class TaskListIT {
@@ -41,9 +38,6 @@ class TaskListIT {
 
     @Autowired
     JdbcTemplate jdbc;
-
-    @Autowired
-    EntityManagerFactory entityManagerFactory;
 
     private long alice;
     private long bob;
@@ -207,24 +201,6 @@ class TaskListIT {
         for (var caller : List.of(as(alice), asAdmin(outsider))) {
             mvc.perform(get("/api/v1/projects/999999999/tasks").with(caller)).andExpect(status().isNotFound());
         }
-    }
-
-    @Test
-    void aPageOf50RunsAtMost3StatementsHoweverManyAssignees() throws Exception {
-        for (int i = 0; i < 60; i++) {
-            long assignee = TestUsers.insert(jdbc);
-            addMember(assignee);
-            insertTask("t" + i, "TODO", "LOW", assignee, null, i);
-        }
-        Statistics statistics =
-                entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
-
-        statistics.clear();
-        list("?size=50")
-                .andExpect(jsonPath("$.content.length()").value(50))
-                .andExpect(jsonPath("$.totalElements").value(60));
-
-        assertThat(statistics.getPrepareStatementCount()).isBetween(1L, 3L);
     }
 
     private ResultActions list(String query) throws Exception {

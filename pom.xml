@@ -21,6 +21,8 @@
         <module>taskhub-proto</module>
         <module>taskhub-api</module>
         <module>notification-service</module>
+        <!-- Last: starts the two apps above from their built jars. -->
+        <module>e2e-tests</module>
     </modules>
 
     <properties>

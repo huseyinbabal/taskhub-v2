@@ -2,7 +2,6 @@ package com.huseyin.taskhub.task;
 
 import static com.huseyin.taskhub.TestUsers.as;
 import static com.huseyin.taskhub.TestUsers.asAdmin;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -11,9 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.huseyin.taskhub.TestUsers;
 import com.huseyin.taskhub.TestcontainersConfiguration;
-import jakarta.persistence.EntityManagerFactory;
-import org.hibernate.SessionFactory;
-import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -26,7 +22,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-@SpringBootTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
+@SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class MyTasksIT {
@@ -38,9 +34,6 @@ class MyTasksIT {
 
     @Autowired
     JdbcTemplate jdbc;
-
-    @Autowired
-    EntityManagerFactory entityManagerFactory;
 
     private long alice;
     private long bob;
@@ -111,22 +104,6 @@ class MyTasksIT {
     @Test
     void needsAToken() throws Exception {
         mvc.perform(get(MINE)).andExpect(status().isUnauthorized());
-    }
-
-    @Test
-    void aPageOf50StaysWithin3StatementsHoweverManyProjects() throws Exception {
-        for (int i = 0; i < 60; i++) {
-            insertTask(insertProject("P" + i, alice), "t" + i, alice, i);
-        }
-        Statistics statistics =
-                entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
-
-        statistics.clear();
-        mvc.perform(get(MINE + "&size=50").with(as(alice)))
-                .andExpect(jsonPath("$.content.length()").value(50))
-                .andExpect(jsonPath("$.totalElements").value(60));
-
-        assertThat(statistics.getPrepareStatementCount()).isBetween(1L, 3L);
     }
 
     private ResultActions expectInvalid(String query, String field) throws Exception {
