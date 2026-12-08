@@ -1,0 +1,69 @@
+// TaskHub notification contract (SPEC § Session 3).
+//
+// Compatibility rules:
+// - Only add fields. Never renumber or reuse a tag; mark removed fields `reserved`.
+// - Only append enum values. The zero value is always *_UNSPECIFIED.
+// - A breaking change goes into a new package (taskhub.notification.v2).
+syntax = "proto3";
+
+package taskhub.notification.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option java_multiple_files = true;
+option java_package = "com.huseyin.taskhub.proto.notification.v1";
+option java_outer_classname = "NotificationProto";
+
+service NotificationService {
+  // Called by taskhub-api after a task mutation commits. Best effort on the caller side.
+  // Caller identity comes from Istio mTLS in the cluster, not from the application.
+  rpc PublishTaskEvent(TaskEvent) returns (PublishAck);
+
+  // Streams matching events until the client cancels or the server shuts down.
+  // Needs a user JWT in the `authorization` metadata.
+  rpc SubscribeTaskEvents(SubscribeRequest) returns (stream TaskEvent);
+}
+
+enum TaskEventType {
+  TASK_EVENT_TYPE_UNSPECIFIED = 0;
+  TASK_EVENT_TYPE_CREATED = 1;
+  TASK_EVENT_TYPE_UPDATED = 2;
+  TASK_EVENT_TYPE_ASSIGNED = 3;
+  TASK_EVENT_TYPE_STATUS_CHANGED = 4;
+  TASK_EVENT_TYPE_DELETED = 5;
+}
+
+enum TaskStatus {
+  TASK_STATUS_UNSPECIFIED = 0;
+  TASK_STATUS_TODO = 1;
+  TASK_STATUS_IN_PROGRESS = 2;
+  TASK_STATUS_DONE = 3;
+}
+
+message TaskEvent {
+  // UUID, unique per event.
+  string event_id = 1;
+  TaskEventType type = 2;
+  int64 task_id = 3;
+  int64 project_id = 4;
+  string title = 5;
+  TaskStatus status = 6;
+  // Unset when the task has no assignee.
+  optional int64 assignee_id = 7;
+  // Id of the user who made the change.
+  int64 actor_id = 8;
+  google.protobuf.Timestamp occurred_at = 9;
+}
+
+message PublishAck {
+  string event_id = 1;
+  // Number of open streams the event was handed to.
+  int32 delivered_count = 2;
+}
+
+message SubscribeRequest {
+  // Only events of these projects. Empty means every project the caller belongs to.
+  repeated int64 project_ids = 1;
+  // Only events of tasks assigned to this user. Unset means any assignee.
+  optional int64 assignee_id = 2;
+}

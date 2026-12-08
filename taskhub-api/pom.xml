@@ -62,6 +62,17 @@
         </dependency>
 
         <dependency>
+            <groupId>com.huseyin</groupId>
+            <artifactId>taskhub-proto</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- gRPC client for notification-service; the publisher arrives in T19. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-grpc-client</artifactId>
+        </dependency>
+
+        <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
         </dependency>

@@ -1,0 +1,6 @@
+# Test profile, activated for every Surefire/Failsafe run (see the parent pom.xml).
+spring:
+  grpc:
+    server:
+      # Random free port, so tests never clash with a locally running notification-service on 9090.
+      port: 0
