@@ -1,0 +1,12 @@
+# Single-replica PostgreSQL for the local environment only (SPEC § Session 4, gitops).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: taskhub
+labels:
+  - pairs:
+      app.kubernetes.io/name: postgres
+      app.kubernetes.io/part-of: taskhub
+    includeSelectors: true
+resources:
+  - service.yaml
+  - statefulset.yaml

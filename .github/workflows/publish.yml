@@ -68,6 +68,11 @@ jobs:
           ./mvnw -B -v
           echo "path=$HOME/.m2" >> "$GITHUB_OUTPUT"
 
+      # Emulates arm64 for the jlink and runtime stages; the Maven stage runs natively ($BUILDPLATFORM).
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -94,6 +99,8 @@ jobs:
           file: ${{ matrix.app }}/Dockerfile
           # Seeds the build stage's Maven repository (the `m2` stage in the Dockerfile).
           build-contexts: m2=${{ steps.m2.outputs.path }}
+          # amd64 for CI/cloud nodes, arm64 for kind on Apple Silicon (deploy/README.md).
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

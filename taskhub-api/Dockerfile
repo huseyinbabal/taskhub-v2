@@ -6,8 +6,9 @@
 #    build reuses the runner's cached artifacts instead of downloading them all from Maven Central again.
 FROM scratch AS m2
 
-# 1. Build the jar. glibc-based on purpose: protoc and the gRPC codegen plugin are glibc binaries.
-FROM eclipse-temurin:25-jdk@sha256:a3004be8af9de358fb952d3535a3c3475d16d32430b9dff29f91a6fb8f9c8677 AS build
+# 1. Build the jar. glibc-based on purpose: protoc and the gRPC codegen plugin are glibc binaries. Runs on the build
+#    machine's platform: the jar is architecture-independent, so a multi-arch build compiles it once, natively.
+FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk@sha256:a3004be8af9de358fb952d3535a3c3475d16d32430b9dff29f91a6fb8f9c8677 AS build
 WORKDIR /workspace
 COPY . .
 RUN --mount=type=cache,target=/root/.m2 --mount=type=bind,from=m2,target=/tmp/m2-seed \
