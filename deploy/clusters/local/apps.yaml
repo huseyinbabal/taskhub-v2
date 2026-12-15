@@ -1,5 +1,5 @@
-# Both apps, local overlay. Starts only once infrastructure is Ready; Ready itself waits for both Deployments.
-# The Secrets taskhub-db and taskhub-jwt are not in Git: deploy/kind/create-secrets.sh creates them first.
+# Both apps, local overlay. Starts only once the database is Ready; Ready itself waits for both Deployments.
+# Secrets are not in Git: postgres-app comes from CloudNativePG, taskhub-jwt from deploy/kind/create-secrets.sh.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -7,7 +7,7 @@ metadata:
   namespace: flux-system
 spec:
   dependsOn:
-    - name: infrastructure
+    - name: database
   sourceRef:
     kind: GitRepository
     name: flux-system

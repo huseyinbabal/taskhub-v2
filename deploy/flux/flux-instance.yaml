@@ -1,0 +1,39 @@
+# Flux itself, declared as data (docs/kubernetes-gitops.md). The Flux Operator turns this into the controllers and
+# the sync below: no `flux bootstrap`, no controller manifests in Git, upgrades are a change to `version`.
+# Applied once per cluster, after the operator and the flux-system Secret exist.
+apiVersion: fluxcd.controlplane.io/v1
+kind: FluxInstance
+metadata:
+  name: flux
+  namespace: flux-system
+  annotations:
+    fluxcd.controlplane.io/reconcileEvery: "1h"
+    fluxcd.controlplane.io/reconcileTimeout: "5m"
+spec:
+  distribution:
+    # Patch releases of the 2.9 line roll out automatically; a minor upgrade is a reviewed change here.
+    version: "2.9.x"
+    registry: ghcr.io/fluxcd
+  components:
+    - source-controller
+    - kustomize-controller
+    - helm-controller
+    - notification-controller
+    # Image automation (deploy/clusters/local/image-automation.yaml).
+    - image-reflector-controller
+    - image-automation-controller
+  cluster:
+    type: kubernetes
+    multitenant: false
+    networkPolicy: true
+    domain: cluster.local
+  # Generates GitRepository/flux-system and Kustomization/flux-system, the names deploy/clusters/local refers to.
+  sync:
+    kind: GitRepository
+    url: https://github.com/huseyinbabal/taskhub-v2.git
+    ref: refs/heads/main
+    path: deploy/clusters/local
+    interval: 1m
+    # HTTPS token with write access: image automation pushes tag commits to main with it. Created out of band,
+    # never committed (docs/kubernetes-gitops.md § Install Flux).
+    pullSecret: flux-system

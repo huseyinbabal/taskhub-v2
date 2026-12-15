@@ -1,6 +1,7 @@
 # Both apps, environment-neutral (SPEC § Session 4, gitops). Overlays set replicas and image tags.
-# Needs, in the taskhub namespace: deploy/infrastructure (PostgreSQL) and the Secrets taskhub-db and taskhub-jwt
-# (deploy/kind/create-secrets.sh locally). Secrets are referenced by name only, never committed.
+# Needs, in the taskhub namespace: the CloudNativePG Cluster "postgres" (deploy/infrastructure/postgres), whose
+# Secret postgres-app holds the DB credentials, and the Secret taskhub-jwt (deploy/kind/create-secrets.sh locally).
+# Secrets are referenced by name only, never committed.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: taskhub
@@ -14,7 +15,7 @@ resources:
 configMapGenerator:
   - name: taskhub-api
     literals:
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/taskhub
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-rw:5432/taskhub
       - NOTIFICATION_SERVICE_TARGET=notification-service:9090
   - name: notification-service
     literals:

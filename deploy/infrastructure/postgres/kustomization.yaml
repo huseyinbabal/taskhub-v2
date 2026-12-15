@@ -1,12 +1,7 @@
-# Single-replica PostgreSQL for the local environment only (SPEC § Session 4, gitops).
+# PostgreSQL for the local environment, as a CloudNativePG Cluster (ADR 0006). Applied by the Flux Kustomization
+# "database" once the operator from ../ is Ready.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: taskhub
-labels:
-  - pairs:
-      app.kubernetes.io/name: postgres
-      app.kubernetes.io/part-of: taskhub
-    includeSelectors: true
 resources:
-  - service.yaml
-  - statefulset.yaml
+  - cluster.yaml
