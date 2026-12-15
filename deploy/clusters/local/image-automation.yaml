@@ -1,0 +1,83 @@
+# Image automation (SPEC § Session 4, gitops; docs/kubernetes-gitops.md):
+# GHCR is scanned for main-<n> tags, the highest n wins, and Flux commits it to the setter markers in
+# deploy/overlays/local/kustomization.yaml on main. Needs the read-write deploy key from `flux bootstrap`.
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: taskhub-api
+  namespace: flux-system
+spec:
+  image: ghcr.io/huseyinbabal/taskhub-v2/taskhub-api
+  interval: 1m
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: notification-service
+  namespace: flux-system
+spec:
+  image: ghcr.io/huseyinbabal/taskhub-v2/notification-service
+  interval: 1m
+---
+# main-<run_number> from publish.yml; numeric order, so main-10 beats main-9.
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: taskhub-api
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: taskhub-api
+  filterTags:
+    pattern: ^main-(?P<num>[0-9]+)$
+    extract: $num
+  policy:
+    numerical:
+      order: asc
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImagePolicy
+metadata:
+  name: notification-service
+  namespace: flux-system
+spec:
+  imageRepositoryRef:
+    name: notification-service
+  filterTags:
+    pattern: ^main-(?P<num>[0-9]+)$
+    extract: $num
+  policy:
+    numerical:
+      order: asc
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageUpdateAutomation
+metadata:
+  name: taskhub
+  namespace: flux-system
+spec:
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  interval: 1m
+  git:
+    checkout:
+      ref:
+        branch: main
+    push:
+      branch: main
+    commit:
+      author:
+        name: fluxcdbot
+        email: fluxcdbot@users.noreply.github.com
+      # [skip ci]: this commit must not trigger publish.yml, or every tag bump would publish a new main-<n> and
+      # Flux would bump again, forever.
+      messageTemplate: |
+        chore(deploy): update local images [skip ci]
+
+        {{ range .Changed.Changes -}}
+        - {{ .OldValue }} -> {{ .NewValue }}
+        {{ end -}}
+  update:
+    path: ./deploy/overlays/local
+    strategy: Setters
