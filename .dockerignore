@@ -1,0 +1,16 @@
+# Only what the Maven build needs goes into the build context.
+**/target/
+**/src/test/
+.git/
+.github/
+.idea/
+*.iml
+deploy/
+docs/
+tasks/
+scripts/
+api.http
+http-client.env.json
+compose.yaml
+**/Dockerfile
+.dockerignore

@@ -3,6 +3,9 @@
 spring:
   application:
     name: taskhub-api
+  lifecycle:
+    # Each shutdown phase finishes well inside Kubernetes' default 30 s termination grace period.
+    timeout-per-shutdown-phase: 20s
   docker:
     compose:
       # Only the dev profile starts local containers (see application-dev.yml).
@@ -29,6 +32,10 @@ taskhub:
   notification:
     # Per-call deadline for PublishTaskEvent. Publishing is best effort (SPEC § Session 3).
     deadline: 500ms
+
+server:
+  # On SIGTERM, stop taking new requests and let in-flight ones finish (SPEC § Session 4).
+  shutdown: graceful
 
 springdoc:
   # OpenApiConfig documents errors once; don't derive responses from the exception handler as well.

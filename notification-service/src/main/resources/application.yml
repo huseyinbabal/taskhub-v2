@@ -1,14 +1,21 @@
 spring:
   application:
     name: notification-service
+  lifecycle:
+    # Each shutdown phase finishes well inside Kubernetes' default 30 s termination grace period.
+    timeout-per-shutdown-phase: 20s
   grpc:
     server:
       # NotificationService plus the standard gRPC health and reflection services.
       port: 9090
+      shutdown:
+        # Open subscriber streams are ended with UNAVAILABLE first (SubscriberRegistry), so this rarely waits.
+        grace-period: 20s
 
 server:
   # taskhub-api owns 8080 locally. This port serves Actuator (probes, metrics).
   port: 8081
+  shutdown: graceful
 
 taskhub:
   notification:
