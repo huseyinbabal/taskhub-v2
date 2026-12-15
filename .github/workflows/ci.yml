@@ -1,0 +1,85 @@
+# Merge gate (SPEC § Session 4, delivery): every PR runs the full Maven gate, then builds both images (no push) and
+# scans them. Third-party actions are pinned to commit SHAs; the comment names the release.
+name: CI
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Maven verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      # Unit + slice (*Test), integration (*IT, Testcontainers on the runner's Docker), E2E (*E2EIT), Spotless and the
+      # JaCoCo gate. -Pcoverage also writes the HTML reports uploaded below.
+      - name: ./mvnw verify
+        run: ./mvnw -B -ntp verify -Pcoverage
+
+      - name: Upload test and coverage reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-and-coverage-reports
+          path: |
+            **/target/surefire-reports/
+            **/target/failsafe-reports/
+            **/target/site/jacoco/
+            e2e-tests/target/e2e-logs/
+          if-no-files-found: warn
+          retention-days: 14
+
+  images:
+    name: Image ${{ matrix.app }}
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [taskhub-api, notification-service]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build (no push)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.app }}/Dockerfile
+          tags: ${{ matrix.app }}:ci
+          load: true
+          push: false
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+          # Always rebuild the runtime stage, so `apk upgrade` picks up Alpine fixes published since the last run.
+          no-cache-filters: runtime
+
+      - name: Check UID and size
+        run: scripts/check-image.sh ${{ matrix.app }}:ci
+
+      # Fails only on HIGH/CRITICAL findings that have a fixed version available.
+      - name: Trivy scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ matrix.app }}:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          format: table
