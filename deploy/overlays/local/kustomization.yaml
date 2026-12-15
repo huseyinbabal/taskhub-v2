@@ -12,6 +12,6 @@ replicas:
     count: 1
 images:
   - name: ghcr.io/huseyinbabal/taskhub-v2/taskhub-api
-    newTag: main-3 # {"$imagepolicy": "flux-system:taskhub-api:tag"}
+    newTag: main-8 # {"$imagepolicy": "flux-system:taskhub-api:tag"}
   - name: ghcr.io/huseyinbabal/taskhub-v2/notification-service
-    newTag: main-3 # {"$imagepolicy": "flux-system:notification-service:tag"}
+    newTag: main-8 # {"$imagepolicy": "flux-system:notification-service:tag"}
