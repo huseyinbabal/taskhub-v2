@@ -10,7 +10,7 @@ metadata:
     app.kubernetes.io/name: postgres
     app.kubernetes.io/part-of: taskhub
 spec:
-  instances: 1
+  instances: 3
   imageName: ghcr.io/cloudnative-pg/postgresql:17-minimal-trixie@sha256:818f7c571aef296e5b78771330b3418f63302754686927948213cdb24770cc2b
   bootstrap:
     initdb:
