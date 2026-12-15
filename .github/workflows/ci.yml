@@ -56,6 +56,20 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # Restores the Maven repository the verify job cached, so the image build doesn't download every artifact from
+      # Maven Central again (parallel image builds got HTTP 429 from Central).
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Prepare the Maven wrapper distribution
+        id: m2
+        run: |
+          ./mvnw -B -v
+          echo "path=$HOME/.m2" >> "$GITHUB_OUTPUT"
+
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Build (no push)
@@ -63,6 +77,8 @@ jobs:
         with:
           context: .
           file: ${{ matrix.app }}/Dockerfile
+          # Seeds the build stage's Maven repository (the `m2` stage in the Dockerfile; empty for local builds).
+          build-contexts: m2=${{ steps.m2.outputs.path }}
           tags: ${{ matrix.app }}:ci
           load: true
           push: false
