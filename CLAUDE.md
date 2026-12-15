@@ -18,6 +18,7 @@ If a request conflicts with SPEC.md, stop and ask. Don't silently diverge.
 ./mvnw -pl notification-service spring-boot:run -Dspring-boot.run.profiles=dev   # gRPC :9090, needs taskhub-api for subscribe
 docker build -f taskhub-api/Dockerfile -t taskhub-api .   # images build from the repo root (ADR 0005)
 scripts/check-image.sh taskhub-api                        # UID 10001 and < 300 MB
+deploy/check.sh                                           # kustomize + kubeconform, no committed Secrets (deploy/README.md)
 ```
 
 ## Architecture

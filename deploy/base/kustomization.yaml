@@ -1,0 +1,21 @@
+# Both apps, environment-neutral (SPEC § Session 4, gitops). Overlays set replicas and image tags.
+# Needs, in the taskhub namespace: deploy/infrastructure (PostgreSQL) and the Secrets taskhub-db and taskhub-jwt
+# (deploy/kind/create-secrets.sh locally). Secrets are referenced by name only, never committed.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: taskhub
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: taskhub
+resources:
+  - taskhub-api.yaml
+  - notification-service.yaml
+# Non-secret config. The name gets a content hash, so a config change rolls the Deployment.
+configMapGenerator:
+  - name: taskhub-api
+    literals:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/taskhub
+      - NOTIFICATION_SERVICE_TARGET=notification-service:9090
+  - name: notification-service
+    literals:
+      - TASK_API_URL=http://taskhub-api:8080
