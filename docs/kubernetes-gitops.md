@@ -1,66 +1,70 @@
 # Kubernetes and GitOps
 
 Flux keeps the cluster equal to `main` (SPEC § Session 4, `gitops`). Nobody runs `kubectl apply` against the apps;
-rolling back means reverting a commit. The manifests and the kind setup are described in
-[`deploy/README.md`](../deploy/README.md).
+rolling back means a Git change. The manifests themselves are described in [`deploy/README.md`](../deploy/README.md),
+and the decisions in [ADR 0006](adr/0006-flux-operator-and-cloudnative-pg.md).
 
 ```
-deploy/clusters/local/            # what Flux reconciles for the local cluster
-├── flux-system/                  # written by `flux bootstrap` (controllers, GitRepository, root Kustomization)
-├── infrastructure.yaml           # Kustomization → deploy/infrastructure (namespace, PostgreSQL)
-├── apps.yaml                     # Kustomization → deploy/overlays/local, dependsOn: infrastructure
+deploy/flux/flux-instance.yaml    # Flux itself (Flux Operator FluxInstance); applied once per cluster
+deploy/clusters/local/            # what Flux reconciles for the local cluster (the FluxInstance's sync.path)
+├── infrastructure.yaml           # Kustomizations "infrastructure" (namespace, CloudNativePG operator)
+│                                 #   and "database" (PostgreSQL Cluster), in that order
+├── apps.yaml                     # Kustomization "apps" → deploy/overlays/local, dependsOn: database
 └── image-automation.yaml         # ImageRepository/ImagePolicy per app + ImageUpdateAutomation (commits to main)
 ```
 
-`flux-system` reconciles `deploy/clusters/local`, which creates the two Kustomizations:
+The FluxInstance creates `GitRepository/flux-system` (this repository, `main`, every 1 min) and
+`Kustomization/flux-system` (`deploy/clusters/local`). That one creates the others, which run in this order:
 
-- `infrastructure` waits until its objects are healthy (`wait: true`).
-- `apps` only starts after `infrastructure` is Ready, and is Ready itself only once both Deployments are rolled out.
-- Both have `prune: true`: removing a manifest from Git deletes the object.
+1. **`infrastructure`**: the `taskhub` namespace and the CloudNativePG operator (HelmRelease, CRDs included).
+   `wait: true` means Ready only once the operator runs.
+2. **`database`**: the CNPG `Cluster` `postgres`.
+   - A CEL health check makes it Ready only when the Cluster reports `Ready=True`. Flux's generic check would pass
+     a brand-new Cluster immediately.
+   - `prune: false`, so deleting the file by mistake never deletes the data.
+3. **`apps`**: both Deployments. Ready once they are rolled out. `prune: true`, so a manifest removed from Git is
+   removed from the cluster.
 
-## Bootstrap (one-time, by a human)
+## Install Flux (one-time, by a human)
 
-`flux bootstrap github` installs the controllers and adds a **deploy key** to the repository. It also **pushes a
-commit straight to `main`** (`deploy/clusters/local/flux-system/`). Because it changes the repository and needs a
-personal token, the agent doesn't run it.
+The Flux Operator installs and upgrades Flux from the `FluxInstance`. There's no `flux bootstrap`, and no Flux
+controller manifests live in Git. The one secret Flux needs is a Git token, so these steps are yours.
 
-1. Create the cluster and the Secrets ([`deploy/README.md`](../deploy/README.md)):
+1. Create the cluster and the JWT Secret ([`deploy/README.md`](../deploy/README.md)):
    ```bash
    kind create cluster --config deploy/kind/cluster.yaml
    kubectl create namespace taskhub
    deploy/kind/create-secrets.sh
    ```
-2. Create a token for bootstrap. For a fine-grained PAT, limit it to this repository with **Administration: read and
-   write** (to add the deploy key) and **Contents: read and write**. Export it only in your shell:
+2. Install the Flux Operator (pinned chart version):
    ```bash
-   export GITHUB_TOKEN=<token>
+   helm install flux-operator oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator \
+     --version 0.64.0 --namespace flux-system --create-namespace --wait
    ```
-3. Bootstrap. The image automation controllers are included now, so T28 doesn't need a second bootstrap.
-   `--read-write-key` lets Flux push image tag updates later.
+3. Create the Git credentials. Image automation pushes tag commits to `main` with them. Use a fine-grained PAT for
+   this repository with **Contents: read and write**, and never commit it:
    ```bash
-   flux bootstrap github \
-     --owner=huseyinbabal --repository=taskhub-v2 --personal \
-     --branch=main --path=deploy/clusters/local \
-     --components-extra=image-reflector-controller,image-automation-controller \
-     --read-write-key
+   kubectl -n flux-system create secret generic flux-system \
+     --from-literal=username=git --from-literal=password=<token>
    ```
-   If branch protection on `main` doesn't allow direct pushes, bootstrap's push fails. Run it as an admin with bypass,
-   or bootstrap before turning protection on.
-4. Check:
+4. Hand the cluster to Flux:
    ```bash
-   flux get kustomizations          # flux-system, infrastructure, apps: all Ready
-   kubectl -n taskhub get pods
+   kubectl apply -f deploy/flux/flux-instance.yaml
+   kubectl -n flux-system wait fluxinstance/flux --for=condition=Ready --timeout=5m
+   flux get kustomizations     # flux-system, infrastructure, database, apps: all Ready after a few minutes
    ```
 
-The token is only needed for bootstrap. Afterwards Flux uses the deploy key, and the token can be revoked.
+To upgrade Flux, change `spec.distribution.version` in `flux-instance.yaml` and apply it. Patch releases of `2.9.x`
+roll out on their own.
 
 ## Day to day
 
 | Task | How |
 |---|---|
-| Deploy a change | Merge to `main`. Flux picks it up within the `GitRepository` interval (1 min) and applies it. |
+| Deploy a change | Merge to `main`. Flux picks it up within 1 min and applies it. |
 | Deploy now | `flux reconcile kustomization apps --with-source` |
-| See what Flux did | `flux get kustomizations`, `flux events`, `flux logs --kind=Kustomization --name=apps` |
+| See what Flux did | `flux get kustomizations`, `flux get helmreleases -A`, `flux events` |
+| Database status | `kubectl -n taskhub get cluster.postgresql.cnpg.io postgres` |
 | Roll back | See [Rolling back](#rolling-back). Never `kubectl` by hand. |
 | Pause during an incident | `flux suspend kustomization apps`, then `flux resume kustomization apps` |
 
@@ -70,7 +74,7 @@ The token is only needed for bootstrap. Afterwards Flux uses the deploy key, and
 2. Each `ImageRepository` scans GHCR every minute.
 3. Each `ImagePolicy` picks the highest `main-<n>`, comparing numbers, so `main-10` beats `main-9`.
 4. `ImageUpdateAutomation` rewrites the tags at the setter markers in `deploy/overlays/local/kustomization.yaml`
-   and pushes the result to `main` as `fluxcdbot`, using the read-write deploy key from bootstrap.
+   and pushes the result to `main` as `fluxcdbot`, using the `flux-system` Secret.
 5. The `apps` Kustomization applies the new revision.
 
 ```bash
@@ -109,7 +113,14 @@ matters in Git.
 
 ## Secrets
 
-The Secrets `taskhub-db` and `taskhub-jwt` are not in Git, and Flux doesn't manage them. Create them before bootstrap
-with `deploy/kind/create-secrets.sh`. Without them, PostgreSQL doesn't become Ready, and `infrastructure` stays
-not-Ready and keeps retrying. A real environment would bring them in through an external secrets operator or SOPS.
+None are in Git, and none are rendered by any kustomization (`deploy/check.sh` enforces this). All of them live in
+the cluster:
+
+| Secret | Namespace | Created by |
+|---|---|---|
+| `flux-system` (Git token) | `flux-system` | you, step 3 above |
+| `taskhub-jwt` | `taskhub` | `deploy/kind/create-secrets.sh` |
+| `postgres-app` (DB owner credentials) | `taskhub` | the CloudNativePG operator, generated in-cluster |
+
+A real environment would bring in `taskhub-jwt` and the Git token through an external secrets operator or SOPS.
 That's not in V1.

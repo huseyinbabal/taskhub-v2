@@ -1,64 +1,66 @@
 # Deploy
 
-Kubernetes manifests for TaskHub (SPEC § Session 4, `gitops`). Flux takes over applying them in T27. Until then,
-the local cluster is set up by hand, as below.
+Kubernetes manifests for TaskHub (SPEC § Session 4, `gitops`). Flux applies all of it. Installing Flux and the
+day-to-day GitOps work are covered in [`docs/kubernetes-gitops.md`](../docs/kubernetes-gitops.md).
 
 ```
 deploy/
-├── kind/cluster.yaml          # local kind cluster "taskhub" (node image pinned)
-├── kind/create-secrets.sh     # creates the Secrets with random values; nothing goes to Git
-├── infrastructure/            # namespace + single-replica PostgreSQL (local only); applied before the apps
+├── flux/flux-instance.yaml    # Flux itself (Flux Operator), syncing deploy/clusters/local from main
+├── clusters/local/            # Flux Kustomizations (infrastructure → database → apps) and image automation
+├── infrastructure/            # taskhub namespace + CloudNativePG operator (HelmRelease)
+│   └── postgres/              # the PostgreSQL Cluster (CloudNativePG), local only
 ├── base/                      # both apps: ServiceAccount, Service, Deployment, generated ConfigMap
-├── overlays/local/            # kind: 1 replica each, image tags
-└── check.sh                   # kustomize build + kubeconform + "no Secret objects" for every kustomization
+├── overlays/local/            # kind: 1 replica each, image tags written by Flux image automation
+├── kind/cluster.yaml          # local kind cluster "taskhub" (node image pinned)
+├── kind/create-secrets.sh     # creates taskhub-jwt with a random value; nothing goes to Git
+└── check.sh                   # kustomize build + kubeconform + "no Secret objects" for every directory
 ```
 
 ## Local cluster (kind)
 
-Needs Docker with about 4 CPUs and 6 GB of memory (more once Istio arrives in T29), plus `kind`, `kubectl` and
-`openssl`.
+Needs Docker with about 4 CPUs and 6 GB of memory (more once Istio arrives in T29), plus `kind`, `kubectl`, `helm`,
+`flux` and `openssl`. Follow [Install Flux](../docs/kubernetes-gitops.md#install-flux-one-time-by-a-human). After
+that, everything in this directory arrives through Flux:
 
 ```bash
-kind create cluster --config deploy/kind/cluster.yaml     # context: kind-taskhub
-kubectl apply -k deploy/infrastructure                      # namespace taskhub + PostgreSQL
-deploy/kind/create-secrets.sh                               # taskhub-db, taskhub-jwt (kept if they exist)
-kubectl -n taskhub rollout status statefulset/postgres
-kubectl apply -k deploy/overlays/local
-kubectl -n taskhub rollout status deploy/taskhub-api deploy/notification-service
+flux get kustomizations                                     # infrastructure, database, apps: Ready
+kubectl -n taskhub get pods
 kubectl -n taskhub port-forward svc/taskhub-api 8080:8080   # then use api.http against localhost:8080
 ```
 
 Tear down with `kind delete cluster --name taskhub`.
 
 The images come from GHCR (`ghcr.io/huseyinbabal/taskhub-v2/<app>`) and are multi-arch (amd64 + arm64), so kind on
-Apple Silicon pulls them natively. To try a local build without publishing, build the image, tag it with the
-overlay's tag and load it:
+Apple Silicon pulls them natively.
 
-```bash
-docker build -f taskhub-api/Dockerfile -t ghcr.io/huseyinbabal/taskhub-v2/taskhub-api:<tag> .
-kind load docker-image --name taskhub ghcr.io/huseyinbabal/taskhub-v2/taskhub-api:<tag>
-```
+## PostgreSQL (CloudNativePG)
+
+`infrastructure/postgres/cluster.yaml` declares one `Cluster` named `postgres` (PostgreSQL 17, 1 instance, 1Gi). The
+operator creates:
+- the pod, its PVC and the bootstrap of database `taskhub`, owned by user `taskhub`;
+- the Services `postgres-rw` (primary, which taskhub-api uses), `postgres-ro` and `postgres-r`;
+- the Secret `postgres-app` with `username`, `password` and `uri`. The password is generated in-cluster and never
+  leaves it.
 
 ## Secrets
 
 Manifests only reference Secrets by name, and no Secret object is ever committed. `deploy/check.sh` fails if one is
 rendered. Each Secret below lives in namespace `taskhub`:
 
-| Secret | Keys | Used by |
-|---|---|---|
-| `taskhub-db` | `username`, `password` | PostgreSQL (`POSTGRES_USER`/`POSTGRES_PASSWORD`), taskhub-api (`SPRING_DATASOURCE_*`) |
-| `taskhub-jwt` | `secret` (≥ 32 bytes) | taskhub-api (signs), notification-service (verifies subscriber tokens) |
-
-`create-secrets.sh` never replaces an existing Secret. The database password has to keep matching the data that's
-already in the PostgreSQL volume. To rotate the password, delete the Secret and the `data-postgres-0` PVC together.
+| Secret | Keys | Created by | Used by |
+|---|---|---|---|
+| `postgres-app` | `username`, `password` | CloudNativePG | taskhub-api (`SPRING_DATASOURCE_*`) |
+| `taskhub-jwt` | `secret` (≥ 32 bytes) | `kind/create-secrets.sh` | taskhub-api (signs), notification-service (verifies) |
 
 ## Hardening and runtime settings (base)
 
 - **Pods:**
-  - `runAsNonRoot`; UID/GID 10001 (PostgreSQL: 70);
+  - `runAsNonRoot`, UID/GID 10001;
   - `seccompProfile: RuntimeDefault`;
   - no service account token mounted;
   - one ServiceAccount per app (Istio identities, T29).
+  - The PostgreSQL pods are hardened by the CloudNativePG operator's defaults (non-root, read-only root filesystem,
+    no capabilities).
 - **Containers:**
   - `readOnlyRootFilesystem` with an `emptyDir` on `/tmp`;
   - `allowPrivilegeEscalation: false`;
