@@ -1,0 +1,113 @@
+# Publishes both images to GHCR after a merge (SPEC § Session 4, delivery; docs/ci-cd.md).
+# Tags: sha-<short> and the sortable main-<run_number> on main; the semver version on a v* tag.
+# Third-party actions are pinned to commit SHAs; the comment names the release.
+name: Publish
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  # One publish at a time, never cancelled half-way: every merge gets its own tags.
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  maven-cache:
+    name: Warm Maven cache
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # PR caches aren't visible to main, so main fills its own once (one Maven process, not one per image build:
+      # parallel cold builds got HTTP 429 from Maven Central). setup-java saves it at the end of this job.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Resolve what the image builds need
+        run: ./mvnw -B -ntp -pl taskhub-api,notification-service -am package -Dmaven.test.skip=true -Djacoco.skip=true
+
+  publish:
+    name: Publish ${{ matrix.app }}
+    needs: maven-cache
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write # push to GHCR
+      id-token: write # sign the provenance attestation (Sigstore)
+      attestations: write # store it on GitHub
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [taskhub-api, notification-service]
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: Prepare the Maven wrapper distribution
+        id: m2
+        run: |
+          ./mvnw -B -v
+          echo "path=$HOME/.m2" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tags and labels
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=sha,prefix=sha-,format=short
+            type=raw,value=main-${{ github.run_number }},enable={{is_default_branch}}
+            type=semver,pattern={{version}}
+
+      - name: Build and push
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.app }}/Dockerfile
+          # Seeds the build stage's Maven repository (the `m2` stage in the Dockerfile).
+          build-contexts: m2=${{ steps.m2.outputs.path }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # SBOM and SLSA provenance as BuildKit attestations in the image index.
+          sbom: true
+          provenance: mode=max
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+          # Always rebuild the runtime stage, so `apk upgrade` picks up Alpine fixes published since the last run.
+          no-cache-filters: runtime
+
+      # Sigstore-signed provenance, stored on GitHub and pushed next to the image; verify with
+      # `gh attestation verify oci://<image>@<digest> --repo <owner>/<repo>`.
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
