@@ -16,7 +16,7 @@ render() {
 crds='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
 
 status=0
-for dir in infrastructure overlays/local clusters/local; do
+for dir in infrastructure infrastructure/postgres overlays/local clusters/local flux; do
     out=$(render "$dir") || { echo "FAIL $dir: kustomize build"; status=1; continue; }
     if printf '%s\n' "$out" | kubeconform -strict -summary -kubernetes-version 1.36.1 -schema-location default -schema-location "$crds" -; then
         echo "ok   $dir: kubeconform"

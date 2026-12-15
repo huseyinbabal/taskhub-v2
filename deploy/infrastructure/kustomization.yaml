@@ -1,6 +1,8 @@
-# Infrastructure the apps depend on. Flux applies this before deploy/overlays/* (T27).
+# Cluster-wide infrastructure, applied by the Flux Kustomization "infrastructure" before anything else:
+# the app namespace and the CloudNativePG operator (CRDs + controller). The database itself is a separate
+# Kustomization ("database", ./postgres) because it needs the operator's CRDs first.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - namespace.yaml
-  - postgres
+  - cloudnative-pg.yaml

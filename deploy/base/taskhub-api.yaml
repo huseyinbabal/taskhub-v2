@@ -66,12 +66,12 @@ spec:
             - name: SPRING_DATASOURCE_USERNAME
               valueFrom:
                 secretKeyRef:
-                  name: taskhub-db
+                  name: postgres-app
                   key: username
             - name: SPRING_DATASOURCE_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: taskhub-db
+                  name: postgres-app
                   key: password
             - name: JWT_SECRET
               valueFrom:

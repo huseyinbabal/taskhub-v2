@@ -1,0 +1,27 @@
+# The operator creates, among others:
+#   Service postgres-rw  -> the primary (taskhub-api connects here)
+#   Secret  postgres-app -> username/password of the "taskhub" owner, generated in-cluster, never in Git
+# Pods run as non-root with a read-only root filesystem and no capabilities (operator defaults).
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: postgres
+  labels:
+    app.kubernetes.io/name: postgres
+    app.kubernetes.io/part-of: taskhub
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:17-minimal-trixie@sha256:818f7c571aef296e5b78771330b3418f63302754686927948213cdb24770cc2b
+  bootstrap:
+    initdb:
+      database: taskhub
+      owner: taskhub
+  storage:
+    size: 1Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi
