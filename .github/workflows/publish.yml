@@ -1,4 +1,4 @@
-# Publishes both images to GHCR after a merge (SPEC § Session 4, delivery; docs/ci-cd.md).
+# Publishes both images to GHCR (ghcr.io/<owner>/<repo>/<app>) after a merge (SPEC § Session 4, delivery; docs/ci-cd.md).
 # Tags: sha-<short> and the sortable main-<run_number> on main; the semver version on a v* tag.
 # Third-party actions are pinned to commit SHAs; the comment names the release.
 name: Publish
@@ -50,7 +50,9 @@ jobs:
       matrix:
         app: [taskhub-api, notification-service]
     env:
-      IMAGE: ghcr.io/${{ github.repository_owner }}/${{ matrix.app }}
+      # Under the repository, not the owner: owner-level names like `notification-service` collide with packages other
+      # repositories already own (the first publish got `permission_denied: read_package`).
+      IMAGE: ghcr.io/${{ github.repository }}/${{ matrix.app }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

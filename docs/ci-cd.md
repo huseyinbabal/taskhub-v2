@@ -24,7 +24,7 @@ The log names the package, the CVE and the fixed version:
 Runs on every push to `main`, and on `v*.*.*` tags.
 
 1. `Warm Maven cache` resolves the image builds' dependencies once and caches `~/.m2` for `main`. PR caches aren't visible to `main`. Parallel cold builds get HTTP 429 from Maven Central.
-2. `Publish <app>`, once per app, builds and pushes `ghcr.io/<owner>/<app>` with these tags:
+2. `Publish <app>`, once per app, builds and pushes `ghcr.io/<owner>/<repo>/<app>` (here `ghcr.io/huseyinbabal/taskhub-v2/taskhub-api` and `…/notification-service`) with these tags. The repository in the path keeps the names from colliding with packages other repositories own under the same account.
 
    | Tag | When | Example |
    |---|---|---|
@@ -40,10 +40,10 @@ Runs on every push to `main`, and on `v*.*.*` tags.
 
 ```bash
 # Tags and attestation manifests (SBOM + provenance) in the image index
-docker buildx imagetools inspect ghcr.io/huseyinbabal/taskhub-api:main-42
-docker buildx imagetools inspect ghcr.io/huseyinbabal/taskhub-api:main-42 --format '{{ json .SBOM }}' | head
+docker buildx imagetools inspect ghcr.io/huseyinbabal/taskhub-v2/taskhub-api:main-42
+docker buildx imagetools inspect ghcr.io/huseyinbabal/taskhub-v2/taskhub-api:main-42 --format '{{ json .SBOM }}' | head
 # GitHub-signed provenance
-gh attestation verify oci://ghcr.io/huseyinbabal/taskhub-api:main-42 --repo huseyinbabal/taskhub-v2
+gh attestation verify oci://ghcr.io/huseyinbabal/taskhub-v2/taskhub-api:main-42 --repo huseyinbabal/taskhub-v2
 ```
 
 The attestations also appear in the repository's **Actions → Attestations** page, and on each package version in GHCR.
