@@ -17,10 +17,12 @@ RUN jlink --add-modules java.se,jdk.unsupported,jdk.management,jdk.crypto.crypto
           --strip-debug --no-man-pages --no-header-files --output /jre
 
 # 3. Runtime: Alpine + the linked JRE + the layered app, least-changing layers first.
-FROM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+FROM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f AS runtime
 ENV JAVA_HOME=/opt/java PATH=/opt/java/bin:$PATH
 COPY --from=jre /jre /opt/java
-RUN addgroup -S -g 10001 app && adduser -S -D -H -u 10001 -G app app
+# apk upgrade: take Alpine security fixes released after the pinned base digest (the Trivy gate fails on them).
+RUN apk upgrade --no-cache \
+    && addgroup -S -g 10001 app && adduser -S -D -H -u 10001 -G app app
 WORKDIR /app
 COPY --from=build /extracted/dependencies/ ./
 COPY --from=build /extracted/spring-boot-loader/ ./
