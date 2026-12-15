@@ -1,0 +1,20 @@
+# Both apps, local overlay. Starts only once infrastructure is Ready; Ready itself waits for both Deployments.
+# The Secrets taskhub-db and taskhub-jwt are not in Git: deploy/kind/create-secrets.sh creates them first.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: apps
+  namespace: flux-system
+spec:
+  dependsOn:
+    - name: infrastructure
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./deploy/overlays/local
+  interval: 10m
+  retryInterval: 1m
+  # JVM startup plus a rolling update with maxUnavailable 0.
+  timeout: 5m
+  prune: true
+  wait: true

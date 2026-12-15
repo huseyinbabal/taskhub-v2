@@ -6,13 +6,19 @@ set -eu
 cd "$(dirname "$0")"
 
 render() {
-    if command -v kustomize >/dev/null; then kustomize build "$1"; else kubectl kustomize "$1"; fi
+    if [ ! -f "$1/kustomization.yaml" ]; then
+        # Flux cluster directories: plain manifests, no kustomization.yaml until `flux bootstrap` adds flux-system/.
+        for f in "$1"/*.yaml; do echo "---"; cat "$f"; done
+    elif command -v kustomize >/dev/null; then kustomize build "$1"; else kubectl kustomize "$1"; fi
 }
 
+# Flux CRDs (Kustomization, GitRepository, Image*) are validated against the community CRD schema catalog.
+crds='https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json'
+
 status=0
-for dir in infrastructure overlays/local; do
+for dir in infrastructure overlays/local clusters/local; do
     out=$(render "$dir") || { echo "FAIL $dir: kustomize build"; status=1; continue; }
-    if printf '%s\n' "$out" | kubeconform -strict -summary -kubernetes-version 1.36.1 -; then
+    if printf '%s\n' "$out" | kubeconform -strict -summary -kubernetes-version 1.36.1 -schema-location default -schema-location "$crds" -; then
         echo "ok   $dir: kubeconform"
     else
         echo "FAIL $dir: kubeconform"
