@@ -36,3 +36,9 @@ spec:
   # Never prune the database: removing it from Git by mistake must not delete the data.
   prune: false
   wait: true
+  # Without this, Flux counts a freshly created Cluster as healthy (it has no status yet), and apps would start
+  # before PostgreSQL is up. Healthy means the operator reports Ready=True.
+  healthCheckExprs:
+    - apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      current: has(status.conditions) && status.conditions.exists(c, c.type == 'Ready' && c.status == 'True')
