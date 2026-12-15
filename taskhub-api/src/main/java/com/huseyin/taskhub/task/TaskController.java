@@ -48,11 +48,11 @@ class TaskController {
     @Operation(summary = "List a project's tasks, with filters and sorting")
     @GetMapping
     PageResponse<TaskListItemResponse> list(
-            @PathVariable Long projectId,
+            @PathVariable Long id,
             @ParameterObject @Valid TaskFilter filter,
             @ParameterObject @Valid PageQuery page,
             @AuthenticationPrincipal Jwt jwt) {
-        return taskService.list(projectId, filter, page, CurrentUser.from(jwt));
+        return taskService.list(id, filter, page, CurrentUser.from(jwt));
     }
 
     @Operation(summary = "Get a task")
