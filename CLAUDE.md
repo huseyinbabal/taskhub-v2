@@ -53,7 +53,7 @@ scripts/check-image.sh taskhub-api                        # UID 10001 and < 300 
 1. Pick the next unblocked issue (see `tasks/plan.md`, and check its "blocked by" links).
 2. Branch from an up-to-date `main`: `feat/<issue>-<slug>`, `fix/…`, `docs/…`, `build/…`.
 3. Work TDD-style in small commits. Run `./mvnw verify` before pushing.
-4. Open a PR with `gh pr create`. The body must include `Closes #<issue>`, the SPEC section or module id, and the acceptance criteria with evidence.
+4. Open a PR with `gh pr create`. CI (`ci.yml`) has to be green; merges to `main` publish images (`docs/ci-cd.md`). The body must include `Closes #<issue>`, the SPEC section or module id, and the acceptance criteria with evidence.
 5. Never merge it yourself. A human reviews and merges.
 6. Record significant decisions as `docs/adr/NNNN-<slug>.md`.
 
