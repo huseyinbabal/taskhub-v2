@@ -5,6 +5,11 @@ taskhub:
       # Must match taskhub-api's application-dev.yml. Local development only, never reuse it elsewhere.
       secret: dev-only-insecure-jwt-secret-change-me-0123456789
 
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+
 logging:
   level:
     com.huseyin.taskhub: DEBUG
