@@ -8,8 +8,9 @@ deploy/
 ├── flux/flux-instance.yaml    # Flux itself (Flux Operator), syncing deploy/clusters/local from main
 ├── clusters/local/            # Flux Kustomizations (infrastructure → database → apps) and image automation
 ├── infrastructure/            # taskhub namespace + CloudNativePG operator (HelmRelease)
+│   ├── istio/                 # Istio base + istiod (HelmReleases)
 │   └── postgres/              # the PostgreSQL Cluster (CloudNativePG), local only
-├── base/                      # both apps: ServiceAccount, Service, Deployment, generated ConfigMap
+├── base/                      # both apps: ServiceAccount, Service, Deployment, generated ConfigMap; Istio policies
 ├── overlays/local/            # kind: 1 replica each, image tags written by Flux image automation
 ├── kind/cluster.yaml          # local kind cluster "taskhub" (node image pinned)
 ├── kind/create-secrets.sh     # creates taskhub-jwt with a random value; nothing goes to Git
@@ -18,7 +19,7 @@ deploy/
 
 ## Local cluster (kind)
 
-Needs Docker with about 4 CPUs and 6 GB of memory (more once Istio arrives in T29), plus `kind`, `kubectl`, `helm`,
+Needs Docker with about 4 CPUs and 8 GB of memory, plus `kind`, `kubectl`, `helm`,
 `flux` and `openssl`. Follow [Install Flux](../docs/kubernetes-gitops.md#install-flux-one-time-by-a-human). After
 that, everything in this directory arrives through Flux:
 
@@ -58,7 +59,7 @@ rendered. Each Secret below lives in namespace `taskhub`:
   - `runAsNonRoot`, UID/GID 10001;
   - `seccompProfile: RuntimeDefault`;
   - no service account token mounted;
-  - one ServiceAccount per app (Istio identities, T29).
+  - one ServiceAccount per app (its Istio identity, ADR 0007).
   - The PostgreSQL pods are hardened by the CloudNativePG operator's defaults (non-root, read-only root filesystem,
     no capabilities).
 - **Containers:**

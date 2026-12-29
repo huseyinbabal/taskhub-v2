@@ -2,12 +2,13 @@
 
 Flux keeps the cluster equal to `main` (SPEC § Session 4, `gitops`). Nobody runs `kubectl apply` against the apps;
 rolling back means a Git change. The manifests themselves are described in [`deploy/README.md`](../deploy/README.md),
-and the decisions in [ADR 0006](adr/0006-flux-operator-and-cloudnative-pg.md).
+and the decisions in [ADR 0006](adr/0006-flux-operator-and-cloudnative-pg.md) and
+[ADR 0007](adr/0007-istio-mtls-for-service-identity.md).
 
 ```
 deploy/flux/flux-instance.yaml    # Flux itself (Flux Operator FluxInstance); applied once per cluster
 deploy/clusters/local/            # what Flux reconciles for the local cluster (the FluxInstance's sync.path)
-├── infrastructure.yaml           # Kustomizations "infrastructure" (namespace, CloudNativePG operator)
+├── infrastructure.yaml           # Kustomizations "infrastructure" (namespace, CloudNativePG, Istio)
 │                                 #   and "database" (PostgreSQL Cluster), in that order
 ├── apps.yaml                     # Kustomization "apps" → deploy/overlays/local, dependsOn: database
 └── image-automation.yaml         # ImageRepository/ImagePolicy per app + ImageUpdateAutomation (commits to main)
@@ -16,8 +17,8 @@ deploy/clusters/local/            # what Flux reconciles for the local cluster (
 The FluxInstance creates `GitRepository/flux-system` (this repository, `main`, every 1 min) and
 `Kustomization/flux-system` (`deploy/clusters/local`). That one creates the others, which run in this order:
 
-1. **`infrastructure`**: the `taskhub` namespace and the CloudNativePG operator (HelmRelease, CRDs included).
-   `wait: true` means Ready only once the operator runs.
+1. **`infrastructure`**: the `taskhub` namespace, the CloudNativePG operator and Istio (HelmReleases, CRDs included).
+   `wait: true` means Ready only once the operator and istiod run, so app pods always get their sidecar.
 2. **`database`**: the CNPG `Cluster` `postgres`.
    - A CEL health check makes it Ready only when the Cluster reports `Ready=True`. Flux's generic check would pass
      a brand-new Cluster immediately.
@@ -110,6 +111,36 @@ kustomize-controller re-applies every object on each reconciliation (every 10 mi
 fields set in Git win. A `kubectl scale deploy/taskhub-api --replicas=3` goes back to the overlay's 1 on the next
 reconciliation. Fields that Git doesn't set (for example an extra label) aren't reverted. Put everything that
 matters in Git.
+
+## Istio: who may call whom
+
+The rules are in `deploy/base/istio-policies.yaml`, and the reasons in
+[ADR 0007](adr/0007-istio-mtls-for-service-identity.md). Everything not listed there is denied. Changing or removing a
+rule is a Git change like any other; Flux applies it with the `apps` Kustomization.
+
+A changed rule takes effect within about 45 s, not instantly: connections that are already open keep the old rules until
+Envoy drains them. Wait that long before you trust a manual check.
+
+To check the mesh (`istioctl` 1.32):
+
+```bash
+istioctl x describe pod <notification-service pod> -n taskhub   # mTLS mode and the policies that apply
+istioctl proxy-status                                           # both apps SYNCED with istiod
+```
+
+To see a denial, publish from a pod that runs under another ServiceAccount:
+
+```bash
+kubectl -n taskhub create serviceaccount intruder
+kubectl -n taskhub run intruder --image=fullstorydev/grpcurl:v1.9.3-alpine \
+  --overrides='{"spec":{"serviceAccountName":"intruder"}}' --command -- sleep 3600
+kubectl -n taskhub cp taskhub-proto/src/main/proto intruder:/tmp/proto -c intruder
+kubectl -n taskhub exec intruder -c intruder -- grpcurl -plaintext -import-path /tmp/proto \
+  -proto notification/v1/notification.proto -d '{"event_id":"probe"}' \
+  notification-service:9090 taskhub.notification.v1.NotificationService/PublishTaskEvent
+# Code: PermissionDenied, Message: RBAC: access denied
+kubectl -n taskhub delete pod/intruder serviceaccount/intruder
+```
 
 ## Secrets
 
