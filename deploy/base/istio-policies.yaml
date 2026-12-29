@@ -1,0 +1,66 @@
+# Service-to-service identity (SPEC § Session 3 and 4, ADR 0007). The identity is the caller's ServiceAccount, taken
+# from its mTLS certificate. The apps themselves don't check who publishes.
+#
+# Only mTLS gets through to a pod with a sidecar.
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: default
+spec:
+  mtls:
+    mode: STRICT
+---
+# An empty spec allows nothing. Every ALLOW policy below is an exception to it.
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: deny-all
+spec: {}
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: notification-service
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: notification-service
+  action: ALLOW
+  rules:
+    # Only taskhub-api publishes.
+    - from:
+        - source:
+            principals: ["cluster.local/ns/taskhub/sa/taskhub-api"]
+      to:
+        - operation:
+            ports: ["9090"]
+            paths: ["/taskhub.notification.v1.NotificationService/PublishTaskEvent"]
+    # Subscribers come in through the ingress gateway; the app then checks their JWT. V1 ships no gateway yet: one
+    # has to run in namespace istio-ingress under the ServiceAccount istio-ingress to match.
+    - from:
+        - source:
+            principals: ["cluster.local/ns/istio-ingress/sa/istio-ingress"]
+      to:
+        - operation:
+            ports: ["9090"]
+            paths: ["/taskhub.notification.v1.NotificationService/SubscribeTaskEvents"]
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: taskhub-api
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: taskhub-api
+  action: ALLOW
+  rules:
+    # The subscriber membership check (ADR 0003).
+    - from:
+        - source:
+            principals: ["cluster.local/ns/taskhub/sa/notification-service"]
+      to:
+        - operation:
+            ports: ["8080"]
+            methods: ["GET"]
+            paths: ["/api/v1/projects", "/api/v1/projects/{*}"]
