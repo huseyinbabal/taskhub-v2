@@ -26,6 +26,6 @@ configMapGenerator:
       - MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT=http://tempo.observability:4318/v1/traces
 images:
   - name: ghcr.io/huseyinbabal/taskhub-v2/taskhub-api
-    newTag: main-14 # {"$imagepolicy": "flux-system:taskhub-api:tag"}
+    newTag: main-15 # {"$imagepolicy": "flux-system:taskhub-api:tag"}
   - name: ghcr.io/huseyinbabal/taskhub-v2/notification-service
     newTag: main-15 # {"$imagepolicy": "flux-system:notification-service:tag"}
