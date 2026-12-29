@@ -1,0 +1,10 @@
+# The generated ConfigMap names end in a content hash. This puts the hashed name into the Helm values as well, so a
+# config change rolls the pods.
+nameReference:
+  - kind: ConfigMap
+    version: v1
+    fieldSpecs:
+      - kind: HelmRelease
+        path: spec/values/alloy/configMap/name
+      - kind: HelmRelease
+        path: spec/values/extraConfigmapMounts/configMap

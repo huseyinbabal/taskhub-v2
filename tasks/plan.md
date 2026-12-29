@@ -99,7 +99,7 @@ Tasks live in GitHub Issues: https://github.com/huseyinbabal/taskhub-v2/issues. 
 - [ ] #36 T30: Structured logging
 - [ ] #37 T31: Metrics
 - [ ] #38 T32: Distributed tracing across REST → gRPC
-- [ ] #39 T33: Observability stack (local compose and cluster)
+- [ ] #39 T33: Observability stack (cluster only, ADR 0008)
 - [ ] #40 T34: RED dashboard
 - [ ] #41 T35: Every wait has a limit
 - [ ] #42 T36: Alert rules and runbook

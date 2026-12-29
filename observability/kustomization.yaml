@@ -1,0 +1,11 @@
+# Turns the files here into the ConfigMaps that the Helm releases in deploy/infrastructure/observability mount.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: observability
+configMapGenerator:
+  - name: alloy-config
+    files:
+      - alloy/config.alloy
+  - name: grafana-datasources
+    files:
+      - grafana/datasources.yaml

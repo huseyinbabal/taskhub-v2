@@ -23,6 +23,7 @@ the apps, or a service mesh.
   | `taskhub/taskhub-api` | `PublishTaskEvent` on notification-service |
   | `istio-ingress/istio-ingress` | `SubscribeTaskEvents` on notification-service (the app also checks the user's JWT) |
   | `taskhub/notification-service` | `GET /api/v1/projects` and `/api/v1/projects/{id}` on taskhub-api (ADR 0003) |
+  | `observability/prometheus` | `GET /actuator/prometheus` on both apps (ADR 0008) |
 
 - **PostgreSQL stays outside the mesh.** Its pods opt out of injection, because the CloudNativePG operator runs outside
   the mesh and has to reach them.
