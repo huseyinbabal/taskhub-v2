@@ -1,0 +1,149 @@
+# Unit tests for taskhub.rules.yaml. Run by observability/check.sh.
+# "0+6x60" means: starts at 0 and grows by 6 every 15 s, 60 times.
+rule_files:
+  - taskhub.rules.yaml
+
+evaluation_interval: 15s
+
+tests:
+  - name: 5 % of requests fail
+    interval: 15s
+    input_series:
+      - series: http_server_requests_seconds_count{job="taskhub", application="taskhub-api", method="GET", uri="/api/v1/tasks", status="200"}
+        values: 0+95x60
+      - series: http_server_requests_seconds_count{job="taskhub", application="taskhub-api", method="GET", uri="/api/v1/tasks", status="503"}
+        values: 0+5x60
+    alert_rule_test:
+      - alertname: TaskHubHighErrorRatio
+        eval_time: 4m
+        exp_alerts: []
+      - alertname: TaskHubHighErrorRatio
+        eval_time: 6m
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              application: taskhub-api
+            exp_annotations:
+              summary: taskhub-api fails 5% of its requests
+              description: More than 2 % of requests were answered with 5xx for 5 minutes.
+              runbook_url: https://github.com/huseyinbabal/taskhub-v2/blob/main/docs/runbook.md#taskhubhigherrorratio
+
+  - name: 1 % of requests fail, and clients cause many 4xx
+    interval: 15s
+    input_series:
+      - series: http_server_requests_seconds_count{job="taskhub", application="taskhub-api", uri="/api/v1/tasks", status="200"}
+        values: 0+59x60
+      - series: http_server_requests_seconds_count{job="taskhub", application="taskhub-api", uri="/api/v1/tasks", status="404"}
+        values: 0+40x60
+      - series: http_server_requests_seconds_count{job="taskhub", application="taskhub-api", uri="/api/v1/tasks", status="500"}
+        values: 0+1x60
+    alert_rule_test:
+      - alertname: TaskHubHighErrorRatio
+        eval_time: 14m
+        exp_alerts: []
+
+  - name: failing health checks are not user requests
+    interval: 15s
+    input_series:
+      - series: http_server_requests_seconds_count{job="taskhub", application="taskhub-api", uri="/actuator/health/**", status="503"}
+        values: 0+5x60
+    alert_rule_test:
+      - alertname: TaskHubHighErrorRatio
+        eval_time: 14m
+        exp_alerts: []
+
+  - name: 5 % of requests take between 0.5 and 1 s
+    interval: 15s
+    input_series:
+      - series: http_server_requests_seconds_bucket{job="taskhub", application="taskhub-api", uri="/api/v1/tasks", le="0.5"}
+        values: 0+95x60
+      - series: http_server_requests_seconds_bucket{job="taskhub", application="taskhub-api", uri="/api/v1/tasks", le="1"}
+        values: 0+100x60
+      - series: http_server_requests_seconds_bucket{job="taskhub", application="taskhub-api", uri="/api/v1/tasks", le="+Inf"}
+        values: 0+100x60
+    alert_rule_test:
+      - alertname: TaskHubHighLatency
+        eval_time: 9m
+        exp_alerts: []
+      - alertname: TaskHubHighLatency
+        eval_time: 11m
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              application: taskhub-api
+            exp_annotations:
+              summary: 1 % of taskhub-api requests take longer than 900ms
+              description: The p99 latency was above 500 ms for 10 minutes.
+              runbook_url: https://github.com/huseyinbabal/taskhub-v2/blob/main/docs/runbook.md#taskhubhighlatency
+
+  - name: fast requests
+    interval: 15s
+    input_series:
+      - series: http_server_requests_seconds_bucket{job="taskhub", application="taskhub-api", uri="/api/v1/tasks", le="0.5"}
+        values: 0+100x60
+      - series: http_server_requests_seconds_bucket{job="taskhub", application="taskhub-api", uri="/api/v1/tasks", le="+Inf"}
+        values: 0+100x60
+    alert_rule_test:
+      - alertname: TaskHubHighLatency
+        eval_time: 14m
+        exp_alerts: []
+
+  - name: one notification per second is lost, over two reasons and two pods
+    interval: 15s
+    input_series:
+      - series: taskhub_notification_publish_failures_total{job="taskhub", application="taskhub-api", pod="a", reason="UNAVAILABLE"}
+        values: 0+9x60
+      - series: taskhub_notification_publish_failures_total{job="taskhub", application="taskhub-api", pod="b", reason="DEADLINE_EXCEEDED"}
+        values: 0+6x60
+    alert_rule_test:
+      - alertname: TaskHubNotificationsFailing
+        eval_time: 1m30s
+        exp_alerts: []
+      - alertname: TaskHubNotificationsFailing
+        eval_time: 3m
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: 1 notifications per second are lost
+              description: taskhub-api could not hand more than 0.5 task events per second to notification-service for 2 minutes. The REST API is not affected.
+              runbook_url: https://github.com/huseyinbabal/taskhub-v2/blob/main/docs/runbook.md#taskhubnotificationsfailing
+
+  - name: a few lost notifications, as after a deploy
+    interval: 15s
+    input_series:
+      - series: taskhub_notification_publish_failures_total{job="taskhub", application="taskhub-api", reason="DEADLINE_EXCEEDED"}
+        values: 0 5x60
+    alert_rule_test:
+      - alertname: TaskHubNotificationsFailing
+        eval_time: 1m
+        exp_alerts: []
+      - alertname: TaskHubNotificationsFailing
+        eval_time: 5m
+        exp_alerts: []
+
+  - name: a container restarts once, 5 minutes in
+    interval: 15s
+    input_series:
+      - series: kube_pod_container_status_restarts_total{job="kube-state-metrics", namespace="taskhub", pod="taskhub-api-1", container="taskhub-api"}
+        values: 3x20 4x100
+    alert_rule_test:
+      - alertname: TaskHubPodRestarting
+        eval_time: 4m
+        exp_alerts: []
+      - alertname: TaskHubPodRestarting
+        eval_time: 7m
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: taskhub
+              pod: taskhub-api-1
+              container: taskhub-api
+            exp_annotations:
+              summary: Container taskhub-api in taskhub-api-1 restarted
+              description: It restarted at least once in the last 15 minutes.
+              runbook_url: https://github.com/huseyinbabal/taskhub-v2/blob/main/docs/runbook.md#taskhubpodrestarting
+      # Resolves by itself once it has been stable for 15 minutes.
+      - alertname: TaskHubPodRestarting
+        eval_time: 22m
+        exp_alerts: []

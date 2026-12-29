@@ -6,6 +6,9 @@ configMapGenerator:
   - name: alloy-config
     files:
       - alloy/config.alloy
+  - name: prometheus-rules
+    files:
+      - alerts/taskhub.rules.yaml
   - name: grafana-datasources
     files:
       - grafana/datasources.yaml

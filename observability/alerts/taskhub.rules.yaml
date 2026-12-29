@@ -1,0 +1,53 @@
+# Alerts on symptoms (SPEC § Session 5, requirement 6). Every alert has an entry in docs/runbook.md.
+# After a change: observability/check.sh
+groups:
+  - name: taskhub
+    rules:
+      - alert: TaskHubHighErrorRatio
+        expr: |
+          sum by (application) (rate(http_server_requests_seconds_count{job="taskhub", uri!~"/actuator.*", status=~"5.."}[5m]))
+            / sum by (application) (rate(http_server_requests_seconds_count{job="taskhub", uri!~"/actuator.*"}[5m]))
+            > 0.02
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.application }} fails {{ $value | humanizePercentage }} of its requests'
+          description: More than 2 % of requests were answered with 5xx for 5 minutes.
+          runbook_url: https://github.com/huseyinbabal/taskhub-v2/blob/main/docs/runbook.md#taskhubhigherrorratio
+
+      - alert: TaskHubHighLatency
+        expr: |
+          histogram_quantile(0.99,
+            sum by (application, le) (rate(http_server_requests_seconds_bucket{job="taskhub", uri!~"/actuator.*"}[5m]))
+          ) > 0.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: '1 % of {{ $labels.application }} requests take longer than {{ $value | humanizeDuration }}'
+          description: The p99 latency was above 500 ms for 10 minutes.
+          runbook_url: https://github.com/huseyinbabal/taskhub-v2/blob/main/docs/runbook.md#taskhubhighlatency
+
+      - alert: TaskHubNotificationsFailing
+        # A short window, so that the few events lost during a deploy don't add up to an alert.
+        expr: sum(rate(taskhub_notification_publish_failures_total{job="taskhub"}[1m])) > 0.5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: '{{ $value | humanize }} notifications per second are lost'
+          description: taskhub-api could not hand more than 0.5 task events per second to notification-service for 2 minutes. The REST API is not affected.
+          runbook_url: https://github.com/huseyinbabal/taskhub-v2/blob/main/docs/runbook.md#taskhubnotificationsfailing
+
+      - alert: TaskHubPodRestarting
+        # From kube-state-metrics. Covers PostgreSQL and the Istio sidecars too.
+        expr: |
+          sum by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total{namespace="taskhub"}[15m]))
+            > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Container {{ $labels.container }} in {{ $labels.pod }} restarted'
+          description: It restarted at least once in the last 15 minutes.
+          runbook_url: https://github.com/huseyinbabal/taskhub-v2/blob/main/docs/runbook.md#taskhubpodrestarting
