@@ -2,6 +2,9 @@ package com.huseyin.taskhub.notification.subscription;
 
 import com.huseyin.taskhub.proto.notification.v1.TaskEvent;
 import io.grpc.Status;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.binder.MeterBinder;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.context.event.ContextClosedEvent;
@@ -10,9 +13,17 @@ import org.springframework.stereotype.Component;
 
 /** In-memory, thread-safe set of open subscriber streams (SPEC § Session 3: no database in V1). */
 @Component
-public class SubscriberRegistry {
+public class SubscriberRegistry implements MeterBinder {
 
     private final Set<Subscription> subscriptions = ConcurrentHashMap.newKeySet();
+
+    /** {@code taskhub_notification_active_streams} (SPEC § Session 5). */
+    @Override
+    public void bindTo(MeterRegistry meters) {
+        Gauge.builder("taskhub.notification.active.streams", this, SubscriberRegistry::size)
+                .description("Open subscriber streams")
+                .register(meters);
+    }
 
     public void add(Subscription subscription) {
         subscriptions.add(subscription);

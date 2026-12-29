@@ -51,6 +51,12 @@ management:
       # Kubernetes probes: /actuator/health/liveness and /actuator/health/readiness.
       probes:
         enabled: true
+  metrics:
+    distribution:
+      # Buckets for p99 per endpoint (SPEC § Session 5). Averages and client-side quantiles can't be aggregated.
+      percentiles-histogram:
+        http.server.requests: true
+        grpc.client: true
 
 logging:
   level:
