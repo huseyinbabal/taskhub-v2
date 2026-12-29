@@ -1,0 +1,29 @@
+apiVersion: k6.io/v1alpha1
+kind: TestRun
+metadata:
+  name: tasks-smoke
+  namespace: observability
+spec:
+  # One runner is enough for 50 VUs, and the thresholds are only exact when one process sees every request.
+  parallelism: 1
+  script:
+    configMap:
+      name: k6-tasks-smoke
+      file: tasks-smoke.js
+  runner:
+    image: grafana/k6:2.3.0
+    serviceAccountName: k6
+    metadata:
+      labels:
+        # Without the sidecar, the API refuses the connection: it accepts nothing but mTLS.
+        sidecar.istio.io/inject: "true"
+    env:
+      - name: BASE_URL
+        value: http://taskhub-api.taskhub:8080
+    resources:
+      requests:
+        cpu: 500m
+        memory: 256Mi
+      limits:
+        cpu: "2"
+        memory: 512Mi
