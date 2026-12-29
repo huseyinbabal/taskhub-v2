@@ -3,8 +3,10 @@ package com.huseyin.taskhub.config;
 import jakarta.servlet.DispatcherType;
 import java.time.Duration;
 import java.util.List;
+import org.springframework.boot.actuate.autoconfigure.web.server.ManagementPortType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -23,21 +25,28 @@ class SecurityConfig {
     private static final String[] PUBLIC_ROUTES = {
         "/api/v1/auth/**", "/actuator/health/**", "/v3/api-docs/**", "/swagger-ui/**"
     };
+    private static final String METRICS_ROUTE = "/actuator/prometheus";
 
     @Bean
     SecurityFilterChain securityFilterChain(
-            HttpSecurity http, ProblemDetailSecurityHandlers handlers, CorsProperties cors) throws Exception {
+            HttpSecurity http, ProblemDetailSecurityHandlers handlers, CorsProperties cors, Environment environment)
+            throws Exception {
+        // Prometheus has no user token. It may scrape without one only where Actuator has a port of its own, which
+        // the Service doesn't expose and Istio guards (deploy/base/istio-policies.yaml).
+        boolean ownActuatorPort = ManagementPortType.get(environment) == ManagementPortType.DIFFERENT;
         return http.csrf(AbstractHttpConfigurer::disable) // no cookies, so nothing for CSRF to abuse
                 .addFilter(corsFilter(cors, handlers))
                 .logout(AbstractHttpConfigurer::disable)
                 .requestCache(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(requests -> requests.dispatcherTypeMatchers(DispatcherType.ERROR)
-                        .permitAll()
-                        .requestMatchers(PUBLIC_ROUTES)
-                        .permitAll()
-                        .anyRequest()
-                        .authenticated())
+                .authorizeHttpRequests(requests -> {
+                    requests.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
+                    requests.requestMatchers(PUBLIC_ROUTES).permitAll();
+                    if (ownActuatorPort) {
+                        requests.requestMatchers(METRICS_ROUTE).permitAll();
+                    }
+                    requests.anyRequest().authenticated();
+                })
                 .exceptionHandling(exceptions ->
                         exceptions.authenticationEntryPoint(handlers).accessDeniedHandler(handlers))
                 .oauth2ResourceServer(server -> server.authenticationEntryPoint(handlers)
