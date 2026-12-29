@@ -24,6 +24,6 @@ configMapGenerator:
       - TRACING_SAMPLING_PROBABILITY=1.0
 images:
   - name: ghcr.io/huseyinbabal/taskhub-v2/taskhub-api
-    newTag: main-12 # {"$imagepolicy": "flux-system:taskhub-api:tag"}
+    newTag: main-13 # {"$imagepolicy": "flux-system:taskhub-api:tag"}
   - name: ghcr.io/huseyinbabal/taskhub-v2/notification-service
     newTag: main-12 # {"$imagepolicy": "flux-system:notification-service:tag"}
