@@ -36,6 +36,10 @@ taskhub:
 server:
   # On SIGTERM, stop taking new requests and let in-flight ones finish (SPEC § Session 4).
   shutdown: graceful
+  tomcat:
+    # Tomcat's thread and connection metrics (dashboard TaskHub Runtime). Off by default.
+    mbeanregistry:
+      enabled: true
 
 springdoc:
   # OpenApiConfig documents errors once; don't derive responses from the exception handler as well.
