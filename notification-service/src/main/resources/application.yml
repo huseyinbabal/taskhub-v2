@@ -30,3 +30,16 @@ taskhub:
     # Subscriber membership check (ADR 0003).
     base-url: ${TASK_API_URL:http://localhost:8080}
     timeout: 2s
+
+---
+# One JSON object per log line (ECS) everywhere but in dev (SPEC § Session 5). Includes the MDC: traceId, spanId and
+# correlationId.
+spring:
+  config:
+    activate:
+      on-profile: "!dev"
+
+logging:
+  structured:
+    format:
+      console: ecs

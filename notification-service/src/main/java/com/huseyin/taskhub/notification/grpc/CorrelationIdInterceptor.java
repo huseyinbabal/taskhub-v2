@@ -13,22 +13,23 @@ import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
-import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.grpc.server.GlobalServerInterceptor;
 import org.springframework.stereotype.Component;
 
 /**
- * Outermost interceptor: takes the {@code x-correlation-id} from the client (or makes one), echoes it in the response
- * headers, keeps it in the MDC while the call's callbacks run, and logs each call with its outcome. Runs before
- * authentication, so rejected calls are logged too.
+ * Outermost of our interceptors: takes the {@code x-correlation-id} from the client (or makes one), echoes it in the
+ * response headers, keeps it in the MDC while the call's callbacks run, and logs each call with its outcome. Runs
+ * before authentication, so rejected calls are logged too.
  */
 @Component
 @GlobalServerInterceptor
 @Order(CorrelationIdInterceptor.ORDER)
 public class CorrelationIdInterceptor implements ServerInterceptor {
 
-    static final int ORDER = Ordered.HIGHEST_PRECEDENCE + 100;
+    /** After Boot's observation interceptor (order 0), which puts the traceId into the MDC. */
+    static final int ORDER = 100;
+
     static final String MDC_KEY = "correlationId";
     static final Metadata.Key<String> HEADER = Metadata.Key.of("x-correlation-id", Metadata.ASCII_STRING_MARSHALLER);
 

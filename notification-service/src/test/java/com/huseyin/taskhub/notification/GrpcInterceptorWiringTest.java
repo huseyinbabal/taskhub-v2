@@ -10,6 +10,7 @@ import com.huseyin.taskhub.proto.notification.v1.NotificationServiceGrpc;
 import com.huseyin.taskhub.proto.notification.v1.SubscribeRequest;
 import com.huseyin.taskhub.proto.notification.v1.TaskEvent;
 import com.huseyin.taskhub.proto.notification.v1.TaskEventType;
+import com.jayway.jsonpath.JsonPath;
 import io.grpc.Context;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
@@ -19,6 +20,7 @@ import io.grpc.StatusRuntimeException;
 import io.grpc.stub.MetadataUtils;
 import io.grpc.stub.StreamObserver;
 import java.time.Duration;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -80,6 +82,34 @@ class GrpcInterceptorWiringTest {
                         StatusRuntimeException.class,
                         e -> assertThat(e.getStatus().getCode()).isEqualTo(Status.Code.UNAUTHENTICATED));
         assertThat(output).contains("wiring-corr-1").contains("UNAUTHENTICATED");
+    }
+
+    @Test
+    void callIsLoggedAsJsonWithServiceTraceAndCorrelationId(CapturedOutput output) {
+        Metadata headers = new Metadata();
+        headers.put(CORRELATION_ID, "wiring-corr-2");
+
+        NotificationServiceGrpc.newBlockingStub(channel)
+                .withDeadlineAfter(5, TimeUnit.SECONDS)
+                .withInterceptors(MetadataUtils.newAttachHeadersInterceptor(headers))
+                .publishTaskEvent(TaskEvent.newBuilder()
+                        .setEventId(UUID.randomUUID().toString())
+                        .setType(TaskEventType.TASK_EVENT_TYPE_CREATED)
+                        .setProjectId(1)
+                        .setTaskId(1)
+                        .build());
+
+        await().atMost(Duration.ofSeconds(5))
+                .untilAsserted(() -> assertThat(
+                                output.getOut().lines().map(line -> JsonPath.<Map<String, Object>>read(line, "$")))
+                        .filteredOn(line -> "wiring-corr-2".equals(line.get("correlationId")))
+                        .hasSize(2) // started and finished
+                        .allSatisfy(line -> {
+                            assertThat((String) line.get("traceId")).matches("[0-9a-f]{32}");
+                            assertThat((String) line.get("spanId")).matches("[0-9a-f]{16}");
+                            assertThat(JsonPath.<String>read(line, "$.service.name"))
+                                    .isEqualTo("notification-service");
+                        }));
     }
 
     @Test

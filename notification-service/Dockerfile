@@ -38,4 +38,5 @@ USER 10001:10001
 # gRPC, then Actuator
 EXPOSE 9090 8081
 # exec form: java is PID 1 and gets SIGTERM directly, so Boot's graceful shutdown runs on `docker stop`.
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "-jar", "app.jar"]
+# --enable-native-access: Netty loads native code, and the JVM would print a plain-text warning into the JSON logs.
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75", "--enable-native-access=ALL-UNNAMED", "-jar", "app.jar"]

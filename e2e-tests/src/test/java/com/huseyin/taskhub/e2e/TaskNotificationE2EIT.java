@@ -143,6 +143,20 @@ class TaskNotificationE2EIT {
         assertThat(publishFailures(bob)).isEqualTo(before + 1);
     }
 
+    @Test
+    void everyLogLineIsAJsonObject() throws Exception {
+        startNotificationService();
+        notifications.stop();
+
+        for (AppProcess app : List.of(api, notifications)) {
+            assertThat(app.logLines())
+                    .as(app + " log")
+                    .isNotEmpty()
+                    .allSatisfy(line -> assertThat(JsonPath.<String>read(line, "$.service.name"))
+                            .isEqualTo(app.toString()));
+        }
+    }
+
     // --- processes -------------------------------------------------------------------------------------------------
 
     private static void startNotificationService() {

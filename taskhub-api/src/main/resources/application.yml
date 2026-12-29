@@ -51,3 +51,22 @@ management:
       # Kubernetes probes: /actuator/health/liveness and /actuator/health/readiness.
       probes:
         enabled: true
+
+logging:
+  level:
+    # At DEBUG this logger prints rejected field values, so a password that fails validation. Kept at INFO even when
+    # org.springframework.web is turned up.
+    org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver: INFO
+
+---
+# One JSON object per log line (ECS) everywhere but in dev (SPEC § Session 5). Includes the MDC: traceId, spanId and
+# userId.
+spring:
+  config:
+    activate:
+      on-profile: "!dev"
+
+logging:
+  structured:
+    format:
+      console: ecs

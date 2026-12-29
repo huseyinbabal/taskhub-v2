@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import java.time.Duration;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.ConfigDataApplicationContextInitializer;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -75,6 +77,14 @@ class ApplicationPropertiesTest {
                             .contains("allowedOrigins[0]")
                             .contains("never '*'");
                 });
+    }
+
+    @ParameterizedTest
+    @CsvSource({"prod,ecs", "test,ecs", "dev,"})
+    void logsAreJsonExceptInDev(String profile, String format) {
+        runner.withPropertyValues("spring.profiles.active=" + profile, "JWT_SECRET=" + VALID_SECRET)
+                .run(context -> assertThat(context.getEnvironment().getProperty("logging.structured.format.console"))
+                        .isEqualTo(format));
     }
 
     private static String fullMessage(Throwable failure) {
