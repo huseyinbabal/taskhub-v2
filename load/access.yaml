@@ -1,0 +1,27 @@
+# Lets the k6 runner call the REST API through the mesh. Every other pod is refused (deploy/base/istio-policies.yaml).
+# Exists only while the load test is applied.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: k6
+  namespace: observability
+automountServiceAccountToken: false
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: load-test
+  namespace: taskhub
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: taskhub-api
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals: ["cluster.local/ns/observability/sa/k6"]
+      to:
+        - operation:
+            ports: ["8080"]
+            paths: ["/api/v1/*"]

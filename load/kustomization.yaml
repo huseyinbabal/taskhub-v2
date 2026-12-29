@@ -1,0 +1,13 @@
+# The load test as a k6-operator TestRun. Created by hand for each run, not by Flux (load/README.md).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - testrun.yaml
+  - access.yaml
+configMapGenerator:
+  - name: k6-tasks-smoke
+    namespace: observability
+    files:
+      - tasks-smoke.js
+generatorOptions:
+  disableNameSuffixHash: true
