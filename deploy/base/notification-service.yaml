@@ -17,7 +17,7 @@ spec:
   selector:
     app.kubernetes.io/name: notification-service
   ports:
-    # The "grpc" name tells Istio the protocol (T29).
+    # The "grpc" name tells Istio the protocol.
     - name: grpc
       port: 9090
       targetPort: grpc
@@ -42,6 +42,9 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: notification-service
+        # The namespace label already injects the sidecar. Repeated here so that adding Istio to a running cluster
+        # changes the template and rolls the pods.
+        sidecar.istio.io/inject: "true"
     spec:
       serviceAccountName: notification-service
       automountServiceAccountToken: false
