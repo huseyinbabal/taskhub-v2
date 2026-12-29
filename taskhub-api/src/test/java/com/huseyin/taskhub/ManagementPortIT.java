@@ -39,6 +39,17 @@ class ManagementPortIT {
         assertThat(response.body()).contains("jvm_memory_used_bytes");
     }
 
+    /** Off by default in Spring Boot; the runtime dashboard needs them. */
+    @Test
+    void tomcatThreadsAndConnectionsAreExposed() throws Exception {
+        assertThat(get(managementPort, "/actuator/prometheus").body())
+                .contains(
+                        "tomcat_threads_busy_threads{",
+                        "tomcat_threads_current_threads{",
+                        "tomcat_threads_config_max_threads{",
+                        "tomcat_connections_current_connections{");
+    }
+
     @Test
     void probesAnswerOnTheManagementPort() throws Exception {
         assertThat(get(managementPort, "/actuator/health/liveness").statusCode())
