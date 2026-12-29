@@ -29,6 +29,11 @@ final class AppProcess {
         this.environment = environment;
         this.arguments = arguments;
         this.log = Path.of(required("e2e.logs")).resolve(name + ".log");
+        try {
+            Files.deleteIfExists(log); // left over from an earlier run
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     synchronized void start() {
@@ -37,6 +42,7 @@ final class AppProcess {
         }
         List<String> command = new ArrayList<>();
         command.add(ProcessHandle.current().info().command().orElse("java"));
+        command.add("--enable-native-access=ALL-UNNAMED"); // as in the Dockerfiles
         command.add("-jar");
         command.add(jar.toString());
         command.addAll(arguments);
@@ -70,6 +76,10 @@ final class AppProcess {
 
     synchronized boolean isRunning() {
         return process != null && process.isAlive();
+    }
+
+    List<String> logLines() throws IOException {
+        return Files.readAllLines(log);
     }
 
     String logTail() {
