@@ -14,6 +14,7 @@ import io.grpc.Metadata;
 import io.grpc.netty.NettyChannelBuilder;
 import io.grpc.stub.MetadataUtils;
 import io.grpc.stub.StreamObserver;
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -25,6 +26,7 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 import org.awaitility.core.ConditionTimeoutException;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -52,6 +54,12 @@ class TaskNotificationE2EIT {
     private static final int notificationHttpPort = AppProcess.freePort();
     private static final int grpcPort = AppProcess.freePort();
 
+    private static final FakeCollector collector = new FakeCollector();
+    private static final List<String> tracing = List.of(
+            "--management.opentelemetry.tracing.export.otlp.endpoint=" + collector.endpoint(),
+            "--management.opentelemetry.tracing.export.schedule-delay=200ms",
+            "--management.tracing.sampling.probability=1.0");
+
     private static AppProcess api;
     private static AppProcess notifications;
     private static ManagedChannel channel;
@@ -63,7 +71,7 @@ class TaskNotificationE2EIT {
                 "taskhub-api",
                 "e2e.taskhub-api.jar",
                 Map.of("JWT_SECRET", JWT_SECRET),
-                List.of(
+                withTracing(
                         "--server.port=" + apiPort,
                         "--spring.datasource.url=" + postgres.getJdbcUrl(),
                         "--spring.datasource.username=" + postgres.getUsername(),
@@ -73,7 +81,7 @@ class TaskNotificationE2EIT {
                 "notification-service",
                 "e2e.notification-service.jar",
                 Map.of("JWT_SECRET", JWT_SECRET),
-                List.of(
+                withTracing(
                         "--server.port=" + notificationHttpPort,
                         "--spring.grpc.server.port=" + grpcPort,
                         "--taskhub.task-api.base-url=http://localhost:" + apiPort));
@@ -96,6 +104,7 @@ class TaskNotificationE2EIT {
             api.stop();
         }
         postgres.stop();
+        collector.stop();
     }
 
     @Test
@@ -144,6 +153,52 @@ class TaskNotificationE2EIT {
     }
 
     @Test
+    void oneTaskCreationIsOneTraceAcrossBothServices() throws Exception {
+        startNotificationService();
+        User carol = registerAndLogin();
+        long project = createProject(carol, "Traced project");
+        List<TaskEvent> received = new CopyOnWriteArrayList<>();
+        Context.CancellableContext stream = subscribe(carol, project, received);
+        try {
+            awaitPathIsLive(carol, project, received);
+        } finally {
+            stream.cancel(null);
+        }
+
+        // The server span in notification-service hangs below a span of taskhub-api, in the same trace.
+        await().atMost(Duration.ofSeconds(15))
+                .untilAsserted(() -> assertThat(collector.spans())
+                        .filteredOn(span -> span.service().equals("notification-service")
+                                && span.name().contains("PublishTaskEvent"))
+                        .anySatisfy(server -> {
+                            assertThat(collector.spans())
+                                    .filteredOn(span -> span.traceId().equals(server.traceId())
+                                            && span.service().equals("taskhub-api"))
+                                    .anyMatch(span -> span.spanId().equals(server.parentSpanId()))
+                                    .anyMatch(span -> span.name().contains("/api/v1/projects/{projectId}/tasks")
+                                            && span.parentSpanId().isEmpty());
+                            assertThat(traceIds(notifications, "PublishTaskEvent started"))
+                                    .contains(server.traceId());
+                        }));
+    }
+
+    @Test
+    void traceIdInTheLogLeadsToTheTrace() throws Exception {
+        notifications.stop();
+        User dave = registerAndLogin();
+        createTask(dave, createProject(dave, "Untold project"), "Logs a warning");
+
+        List<String> logged = traceIds(api, "Could not notify");
+
+        assertThat(logged).isNotEmpty();
+        await().atMost(Duration.ofSeconds(15))
+                .untilAsserted(() -> assertThat(collector.spans())
+                        .filteredOn(span -> span.service().equals("taskhub-api"))
+                        .extracting(FakeCollector.Span::traceId)
+                        .containsAll(logged));
+    }
+
+    @Test
     void everyLogLineIsAJsonObject() throws Exception {
         startNotificationService();
         notifications.stop();
@@ -155,6 +210,18 @@ class TaskNotificationE2EIT {
                     .allSatisfy(line -> assertThat(JsonPath.<String>read(line, "$.service.name"))
                             .isEqualTo(app.toString()));
         }
+    }
+
+    private static List<String> withTracing(String... arguments) {
+        return Stream.concat(Stream.of(arguments), tracing.stream()).toList();
+    }
+
+    /** The {@code traceId} of every log line whose message contains the text. */
+    private static List<String> traceIds(AppProcess app, String message) throws IOException {
+        return app.logLines().stream()
+                .filter(line -> line.contains(message))
+                .map(line -> JsonPath.<String>read(line, "$.traceId"))
+                .toList();
     }
 
     // --- processes -------------------------------------------------------------------------------------------------
