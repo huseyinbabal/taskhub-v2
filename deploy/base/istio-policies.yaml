@@ -44,15 +44,14 @@ spec:
         - operation:
             ports: ["9090"]
             paths: ["/taskhub.notification.v1.NotificationService/SubscribeTaskEvents"]
-    # Prometheus reads the metrics (deploy/infrastructure/observability/prometheus.yaml).
+    # Prometheus reads the metrics (deploy/infrastructure/observability/prometheus.yaml). Port 8081 is in no Service,
+    # so Istio treats it as TCP, and a rule with a method or path would never match.
     - from:
         - source:
             principals: ["cluster.local/ns/observability/sa/prometheus"]
       to:
         - operation:
             ports: ["8081"]
-            methods: ["GET"]
-            paths: ["/actuator/prometheus"]
 ---
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
@@ -73,12 +72,11 @@ spec:
             ports: ["8080"]
             methods: ["GET"]
             paths: ["/api/v1/projects", "/api/v1/projects/{*}"]
-    # Prometheus reads the metrics (deploy/infrastructure/observability/prometheus.yaml).
+    # Prometheus reads the metrics (deploy/infrastructure/observability/prometheus.yaml). Port 8081 is in no Service,
+    # so Istio treats it as TCP, and a rule with a method or path would never match.
     - from:
         - source:
             principals: ["cluster.local/ns/observability/sa/prometheus"]
       to:
         - operation:
             ports: ["8081"]
-            methods: ["GET"]
-            paths: ["/actuator/prometheus"]
