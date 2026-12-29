@@ -17,6 +17,7 @@ public final class ProblemTypes {
     public static final URI UNPROCESSABLE = URI.create(PREFIX + "unprocessable");
     public static final URI VALIDATION = URI.create(PREFIX + "validation");
     public static final URI MALFORMED_REQUEST = URI.create(PREFIX + "malformed-request");
+    public static final URI UNAVAILABLE = URI.create(PREFIX + "unavailable");
     public static final URI INTERNAL = URI.create(PREFIX + "internal");
 
     private ProblemTypes() {}

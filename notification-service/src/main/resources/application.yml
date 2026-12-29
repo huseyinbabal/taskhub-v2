@@ -11,11 +11,21 @@ spring:
       shutdown:
         # Open subscriber streams are ended with UNAVAILABLE first (SubscriberRegistry), so this rarely waits.
         grace-period: 20s
+      keepalive:
+        # Ping a silent connection, and close it when no answer comes. Without this, the stream of a subscriber that
+        # vanished without a goodbye would stay open for two hours.
+        time: 1m
+        timeout: 20s
 
 server:
   # taskhub-api owns 8080 locally. This port serves Actuator (probes, metrics).
   port: 8081
   shutdown: graceful
+  tomcat:
+    # Slow or silent clients: time for the request headers to arrive, and for each read of the body.
+    connection-timeout: 10s
+    # An idle keep-alive connection. Long enough for a client to reuse it between two user actions.
+    keep-alive-timeout: 60s
 
 taskhub:
   notification:
@@ -29,6 +39,7 @@ taskhub:
   task-api:
     # Subscriber membership check (ADR 0003).
     base-url: ${TASK_API_URL:http://localhost:8080}
+    # To connect, and again for each response. The subscriber waits for this check.
     timeout: 2s
 
 management:
@@ -38,6 +49,13 @@ management:
       # Spans are only sent once MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT is set
       # (http://<tempo>:4318/v1/traces).
       probability: ${TRACING_SAMPLING_PROBABILITY:0.1}
+  opentelemetry:
+    tracing:
+      export:
+        # Runs in the background; a slow Tempo costs spans, never a request.
+        otlp:
+          connect-timeout: 2s
+          timeout: 5s
   endpoints:
     web:
       exposure:

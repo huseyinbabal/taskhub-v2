@@ -10,6 +10,24 @@ spring:
     compose:
       # Only the dev profile starts local containers (see application-dev.yml).
       enabled: false
+  datasource:
+    hikari:
+      # Hikari takes these three in milliseconds only.
+      # Wait for a free connection, then answer 503. Hikari's default of 30 s would pile up requests.
+      connection-timeout: 3000
+      # Check that a pooled connection still works. Has to be shorter than connection-timeout.
+      validation-timeout: 1000
+      # Replace connections regularly, so that none outlives a database failover or a network change for long.
+      max-lifetime: 600000
+      data-source-properties:
+        # PostgreSQL cancels any statement after this, lock waits included; the request gets a 503. Migrations are
+        # exempt (db/migration/beforeEachMigrate.sql).
+        options: -c statement_timeout=5s
+        # Seconds to open a TCP connection to the database.
+        connectTimeout: 2
+        # Seconds without an answer until the connection counts as dead. The driver would wait forever. It covers a
+        # database that is gone and can't cancel anything itself, and it also caps each statement of a migration.
+        socketTimeout: 60
   jpa:
     open-in-view: false
     hibernate:
@@ -30,13 +48,18 @@ taskhub:
   cors:
     allowed-origins: []
   notification:
-    # Per-call deadline for PublishTaskEvent. Publishing is best effort (SPEC § Session 3).
+    # Per-call deadline for PublishTaskEvent. Publishing is best effort (SPEC § Session 3), and the REST caller waits
+    # for it. A normal call takes a few milliseconds; the connection is opened at startup (GrpcClientConfig).
     deadline: 500ms
 
 server:
   # On SIGTERM, stop taking new requests and let in-flight ones finish (SPEC § Session 4).
   shutdown: graceful
   tomcat:
+    # Slow or silent clients: time for the request headers to arrive, and for each read of the body.
+    connection-timeout: 10s
+    # An idle keep-alive connection. Long enough for a client to reuse it between two user actions.
+    keep-alive-timeout: 60s
     # Tomcat's thread and connection metrics (dashboard TaskHub Runtime). Off by default.
     mbeanregistry:
       enabled: true
@@ -52,6 +75,13 @@ management:
       # Spans are only sent once MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT is set
       # (http://<tempo>:4318/v1/traces).
       probability: ${TRACING_SAMPLING_PROBABILITY:0.1}
+  opentelemetry:
+    tracing:
+      export:
+        # Runs in the background; a slow Tempo costs spans, never a request.
+        otlp:
+          connect-timeout: 2s
+          timeout: 5s
   endpoints:
     web:
       exposure:

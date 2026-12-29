@@ -22,4 +22,11 @@ class TaskhubApiApplicationIT {
 
         assertThat(version).startsWith("17.");
     }
+
+    @Test
+    void statementsAreCancelledAfterFiveSeconds() {
+        String timeout = new JdbcTemplate(dataSource).queryForObject("SHOW statement_timeout", String.class);
+
+        assertThat(timeout).isEqualTo("5s");
+    }
 }
