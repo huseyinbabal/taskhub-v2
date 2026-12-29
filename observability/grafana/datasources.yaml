@@ -1,0 +1,41 @@
+# Grafana datasources (SPEC § Session 5). The uids are fixed, because dashboards and the links below refer to them.
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    url: http://prometheus
+    isDefault: true
+    jsonData:
+      httpMethod: POST
+      # Same as the scrape interval, so that $__rate_interval is right.
+      timeInterval: 15s
+
+  - name: Loki
+    uid: loki
+    type: loki
+    url: http://loki:3100
+    jsonData:
+      derivedFields:
+        # From a log line to its trace.
+        - name: Trace
+          matcherType: label
+          matcherRegex: traceId
+          datasourceUid: tempo
+          url: $${__value.raw}
+
+  - name: Tempo
+    uid: tempo
+    type: tempo
+    url: http://tempo:3200
+    jsonData:
+      # From a span to the log lines of its trace, in the service the span belongs to.
+      tracesToLogsV2:
+        datasourceUid: loki
+        spanStartTimeShift: -5m
+        spanEndTimeShift: 5m
+        tags:
+          - key: service.name
+            value: container
+        customQuery: true
+        query: '{namespace="taskhub", $${__tags}} | traceId="$${__trace.traceId}"'

@@ -105,7 +105,7 @@ taskhub-v2/
 ├── pom.xml                         → parent POM: modules, Java 25, plugin management
 ├── CLAUDE.md                       → agent rules (architecture, workflow, boundaries)
 ├── SPEC.md                         → this file
-├── compose.yaml                    → local Postgres (+ observability stack in S5)
+├── compose.yaml                    → local Postgres
 ├── taskhub-proto/                  → notification.proto + generated stubs (jar)
 │   └── src/main/proto/
 ├── taskhub-api/                    → REST API (identity + task-api modules)
@@ -243,7 +243,7 @@ Flyway owns the schema. `spring.jpa.hibernate.ddl-auto=validate` everywhere. Eve
 Paging: `page` (0-based) and `size` (default 20, max 100). The response is `{content, page, size, totalElements, totalPages}`.
 
 ### Security rules
-- Stateless sessions with CSRF disabled (no cookies). Every route except `/auth/**`, `/actuator/health/**`, `/v3/api-docs/**` and `/swagger-ui/**` needs a token.
+- Stateless sessions with CSRF disabled (no cookies). Every route except `/auth/**`, `/actuator/health/**`, `/v3/api-docs/**` and `/swagger-ui/**` needs a token. In the cluster Actuator has its own port, and there `/actuator/prometheus` needs none (ADR 0008).
 - JWT: HS256 with a secret of at least 256 bits from `JWT_SECRET`. Claims are `sub` (user id), `username`, `roles`, `iat`, `exp`. The token lasts 1 h. There are no refresh tokens in V1.
 - Two levels of authorization: **roles** (URL rules plus `@PreAuthorize` for `ADMIN`) and **ownership** (checked in the service layer).
 - An authenticated caller who lacks access to an existing project or task gets **403**. That covers a non-member reading it and a member attempting an owner-only action. **404** is only for resources that don't exist. (Decision: 403 is simpler to teach and debug. The accepted trade-off is that project ids can be enumerated.)

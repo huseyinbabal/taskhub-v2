@@ -1,0 +1,5 @@
+# No istio-injection label: only Prometheus gets a sidecar (prometheus.yaml).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: observability

@@ -9,7 +9,7 @@ and the decisions in [ADR 0006](adr/0006-flux-operator-and-cloudnative-pg.md) an
 deploy/flux/flux-instance.yaml    # Flux itself (Flux Operator FluxInstance); applied once per cluster
 deploy/clusters/local/            # what Flux reconciles for the local cluster (the FluxInstance's sync.path)
 ├── infrastructure.yaml           # Kustomizations "infrastructure" (namespace, CloudNativePG, Istio)
-│                                 #   and "database" (PostgreSQL Cluster), in that order
+│                                 #   and "database" (PostgreSQL Cluster), in that order, plus "observability"
 ├── apps.yaml                     # Kustomization "apps" → deploy/overlays/local, dependsOn: database
 └── image-automation.yaml         # ImageRepository/ImagePolicy per app + ImageUpdateAutomation (commits to main)
 ```
@@ -25,6 +25,9 @@ The FluxInstance creates `GitRepository/flux-system` (this repository, `main`, e
    - `prune: false`, so deleting the file by mistake never deletes the data.
 3. **`apps`**: both Deployments. Ready once they are rolled out. `prune: true`, so a manifest removed from Git is
    removed from the cluster.
+4. **`observability`**: Prometheus, Loki, Tempo, Alloy and Grafana
+   ([ADR 0008](adr/0008-observability-stack.md)). It waits for `infrastructure` and runs next to the other two.
+   Nothing waits for it.
 
 ## Install Flux (one-time, by a human)
 
@@ -52,7 +55,7 @@ controller manifests live in Git. The one secret Flux needs is a Git token, so t
    ```bash
    kubectl apply -f deploy/flux/flux-instance.yaml
    kubectl -n flux-system wait fluxinstance/flux --for=condition=Ready --timeout=5m
-   flux get kustomizations     # flux-system, infrastructure, database, apps: all Ready after a few minutes
+   flux get kustomizations     # flux-system, infrastructure, database, apps, observability: all Ready after a few minutes
    ```
 
 To upgrade Flux, change `spec.distribution.version` in `flux-instance.yaml` and apply it. Patch releases of `2.9.x`

@@ -1,0 +1,121 @@
+# Prometheus server only. Alertmanager and kube-state-metrics come with the alerts (T36).
+#
+# The apps accept nothing but mTLS, and Istio lets only this ServiceAccount read their metrics
+# (deploy/base/istio-policies.yaml). So this pod gets a sidecar that redirects no traffic and only writes the workload
+# certificate to a shared volume, which the scrape job presents.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: prometheus
+  namespace: observability
+spec:
+  interval: 1h
+  # The first install pulls large images, one after the other.
+  timeout: 15m
+  chart:
+    spec:
+      chart: prometheus
+      # Exact version: upgrades are reviewed changes. Ships Prometheus 3.17.0.
+      version: "31.3.4"
+      sourceRef:
+        kind: HelmRepository
+        name: prometheus-community
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    alertmanager:
+      enabled: false
+    kube-state-metrics:
+      enabled: false
+    prometheus-node-exporter:
+      enabled: false
+    prometheus-pushgateway:
+      enabled: false
+    serviceAccounts:
+      server:
+        name: prometheus
+    server:
+      fullnameOverride: prometheus
+      global:
+        scrape_interval: 15s
+        evaluation_interval: 15s
+      retention: 7d
+      persistentVolume:
+        size: 2Gi
+      # One volume that only one pod can use.
+      strategy:
+        type: Recreate
+      podLabels:
+        sidecar.istio.io/inject: "true"
+      podAnnotations:
+        traffic.sidecar.istio.io/includeInboundPorts: ""
+        traffic.sidecar.istio.io/includeOutboundIPRanges: ""
+        proxy.istio.io/config: |
+          proxyMetadata:
+            OUTPUT_CERTS: /etc/istio-output-certs
+        sidecar.istio.io/userVolumeMount: '[{"name": "istio-certs", "mountPath": "/etc/istio-output-certs"}]'
+      extraVolumes:
+        - name: istio-certs
+          emptyDir:
+            medium: Memory
+      extraVolumeMounts:
+        - name: istio-certs
+          mountPath: /etc/istio-certs
+          readOnly: true
+      resources:
+        requests:
+          cpu: 100m
+          memory: 256Mi
+        limits:
+          cpu: "1"
+          memory: 768Mi
+    # Only our own job, plus Prometheus itself; the chart's other default jobs are off.
+    scrapeConfigs:
+      kubernetes-api-servers:
+        enabled: false
+      kubernetes-nodes:
+        enabled: false
+      kubernetes-nodes-cadvisor:
+        enabled: false
+      kubernetes-service-endpoints:
+        enabled: false
+      kubernetes-service-endpoints-slow:
+        enabled: false
+      prometheus-pushgateway:
+        enabled: false
+      kubernetes-services:
+        enabled: false
+      kubernetes-pods:
+        enabled: false
+      kubernetes-pods-slow:
+        enabled: false
+      taskhub:
+        enabled: true
+        scheme: https
+        metrics_path: /actuator/prometheus
+        tls_config:
+          ca_file: /etc/istio-certs/root-cert.pem
+          cert_file: /etc/istio-certs/cert-chain.pem
+          key_file: /etc/istio-certs/key.pem
+          # Istio certificates name a ServiceAccount, not a host, so there is no host name to verify.
+          insecure_skip_verify: true
+        kubernetes_sd_configs:
+          - role: pod
+            namespaces:
+              names: [taskhub]
+        relabel_configs:
+          # Every app names its Actuator port http-actuator.
+          - source_labels: [__meta_kubernetes_pod_container_port_name]
+            action: keep
+            regex: http-actuator
+          - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name]
+            target_label: application
+          - source_labels: [__meta_kubernetes_namespace]
+            target_label: namespace
+          - source_labels: [__meta_kubernetes_pod_name]
+            target_label: pod

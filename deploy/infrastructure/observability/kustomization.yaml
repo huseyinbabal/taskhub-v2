@@ -1,0 +1,17 @@
+# Prometheus, Loki, Tempo, Alloy and Grafana (SPEC § Session 5, ADR 0008). Applied by the Flux Kustomization
+# "observability" once Istio runs, because Prometheus needs a sidecar. Nothing depends on this stack: the apps start
+# and run without it.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - repositories.yaml
+  - prometheus.yaml
+  - loki.yaml
+  - tempo.yaml
+  - alloy.yaml
+  - grafana.yaml
+  # The ConfigMaps with Alloy's config and Grafana's datasources.
+  - ../../../observability
+configurations:
+  - name-reference.yaml

@@ -18,6 +18,8 @@ configMapGenerator:
     literals:
       - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres-rw:5432/taskhub
       - NOTIFICATION_SERVICE_TARGET=notification-service:9090
+      # Actuator on its own port, where Prometheus scrapes without a user token (SecurityConfig).
+      - MANAGEMENT_SERVER_PORT=8081
   - name: notification-service
     literals:
       - TASK_API_URL=http://taskhub-api:8080

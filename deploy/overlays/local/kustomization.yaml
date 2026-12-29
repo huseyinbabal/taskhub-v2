@@ -10,18 +10,20 @@ replicas:
     count: 1
   - name: notification-service
     count: 1
-# Record every trace locally (SPEC § Session 5).
+# Record every trace locally and send it to Tempo (SPEC § Session 5).
 configMapGenerator:
   - name: taskhub-api
     namespace: taskhub
     behavior: merge
     literals:
       - TRACING_SAMPLING_PROBABILITY=1.0
+      - MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT=http://tempo.observability:4318/v1/traces
   - name: notification-service
     namespace: taskhub
     behavior: merge
     literals:
       - TRACING_SAMPLING_PROBABILITY=1.0
+      - MANAGEMENT_OPENTELEMETRY_TRACING_EXPORT_OTLP_ENDPOINT=http://tempo.observability:4318/v1/traces
 images:
   - name: ghcr.io/huseyinbabal/taskhub-v2/taskhub-api
     newTag: main-12 # {"$imagepolicy": "flux-system:taskhub-api:tag"}
