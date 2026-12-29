@@ -31,6 +31,18 @@ taskhub:
     base-url: ${TASK_API_URL:http://localhost:8080}
     timeout: 2s
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  metrics:
+    distribution:
+      # Buckets for p99 per endpoint (SPEC § Session 5). Averages and client-side quantiles can't be aggregated.
+      percentiles-histogram:
+        http.server.requests: true
+        grpc.server: true
+
 ---
 # One JSON object per log line (ECS) everywhere but in dev (SPEC § Session 5). Includes the MDC: traceId, spanId and
 # correlationId.

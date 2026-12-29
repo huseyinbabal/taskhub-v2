@@ -34,6 +34,9 @@ class TaskEventPublisher {
         this.notifications = notifications;
         this.properties = properties;
         this.meters = meters;
+        // The usual failures exist from the start at 0. A series that first appears at 1 has no increase for rate().
+        failures(Status.Code.UNAVAILABLE);
+        failures(Status.Code.DEADLINE_EXCEEDED);
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
@@ -50,11 +53,14 @@ class TaskEventPublisher {
                     change.taskId(),
                     change.projectId(),
                     code);
-            Counter.builder("taskhub.notification.publish.failures")
-                    .description("Task events that could not be handed to notification-service")
-                    .tag("reason", code.name())
-                    .register(meters)
-                    .increment();
+            failures(code).increment();
         }
+    }
+
+    private Counter failures(Status.Code reason) {
+        return Counter.builder("taskhub.notification.publish.failures")
+                .description("Task events that could not be handed to notification-service")
+                .tag("reason", reason.name())
+                .register(meters);
     }
 }
