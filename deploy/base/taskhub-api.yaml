@@ -41,6 +41,9 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: taskhub-api
+        # The namespace label already injects the sidecar. Repeated here so that adding Istio to a running cluster
+        # changes the template and rolls the pods.
+        sidecar.istio.io/inject: "true"
     spec:
       serviceAccountName: taskhub-api
       automountServiceAccountToken: false

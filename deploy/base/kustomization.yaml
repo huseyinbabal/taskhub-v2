@@ -11,6 +11,7 @@ labels:
 resources:
   - taskhub-api.yaml
   - notification-service.yaml
+  - istio-policies.yaml
 # Non-secret config. The name gets a content hash, so a config change rolls the Deployment.
 configMapGenerator:
   - name: taskhub-api

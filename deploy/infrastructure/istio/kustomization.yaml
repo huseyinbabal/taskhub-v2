@@ -1,0 +1,6 @@
+# Istio control plane, sidecar mode (ADR 0007). Part of the Flux Kustomization "infrastructure", so istiod runs
+# before any app pod is created. The policies live with the apps: deploy/base/istio-policies.yaml.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - istio.yaml
