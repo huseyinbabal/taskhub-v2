@@ -31,6 +31,14 @@ spec:
         configMap: grafana-datasources
         mountPath: /etc/grafana/provisioning/datasources
         readOnly: true
+      - name: dashboard-provider
+        configMap: grafana-dashboard-provider
+        mountPath: /etc/grafana/provisioning/dashboards
+        readOnly: true
+      - name: dashboards
+        configMap: grafana-dashboards
+        mountPath: /etc/grafana/dashboards
+        readOnly: true
     grafana.ini:
       analytics:
         reporting_enabled: false
