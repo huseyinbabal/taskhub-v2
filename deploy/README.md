@@ -57,6 +57,7 @@ kubectl -n observability port-forward svc/grafana 3000:80   # http://localhost:3
   services. **TaskHub Runtime** shows what happens inside them: JVM memory, GC, CPU, threads, the database connection
   pool and Tomcat. Both come from `observability/dashboards/`; to change one, edit it in Grafana, export the JSON and
   commit it.
+- **Alerts:** *Alerting → Alert rules*. What to do about each one is in the [runbook](../docs/runbook.md).
 - **Traces:** *Explore → Tempo → Search*. "Logs for this span" on a span opens its log lines in Loki.
 - **Logs:** *Explore → Loki*, for example `{namespace="taskhub", container="taskhub-api"} | json`. A line with a
   `traceId` links back to its trace.
@@ -95,5 +96,6 @@ rendered. Each Secret below lives in namespace `taskhub`:
 ## Checks
 
 ```bash
+observability/check.sh   # alert rules, their unit tests and runbook entries; needs promtool
 deploy/check.sh    # needs kustomize (or kubectl) and kubeconform
 ```

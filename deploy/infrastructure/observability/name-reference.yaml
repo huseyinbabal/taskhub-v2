@@ -8,3 +8,5 @@ nameReference:
         path: spec/values/alloy/configMap/name
       - kind: HelmRelease
         path: spec/values/extraConfigmapMounts/configMap
+      - kind: HelmRelease
+        path: spec/values/server/extraConfigmapMounts/configMap

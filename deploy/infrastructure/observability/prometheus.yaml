@@ -1,4 +1,5 @@
-# Prometheus server only. Alertmanager and kube-state-metrics come with the alerts (T36).
+# Prometheus and kube-state-metrics (for the restart alert). No Alertmanager: there is no destination for notifications
+# yet, and Grafana lists the firing alerts (docs/runbook.md).
 #
 # The apps accept nothing but mTLS, and Istio lets only this ServiceAccount read their metrics
 # (deploy/base/istio-policies.yaml). So this pod gets a sidecar that redirects no traffic and only writes the workload
@@ -31,7 +32,20 @@ spec:
     alertmanager:
       enabled: false
     kube-state-metrics:
-      enabled: false
+      enabled: true
+      fullnameOverride: kube-state-metrics
+      # Only what the alerts need: the pods of our own namespace.
+      collectors: [pods]
+      namespaces: taskhub
+      rbac:
+        useClusterRole: false
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          cpu: 100m
+          memory: 128Mi
     prometheus-node-exporter:
       enabled: false
     prometheus-pushgateway:
@@ -67,6 +81,11 @@ spec:
         - name: istio-certs
           mountPath: /etc/istio-certs
           readOnly: true
+      extraConfigmapMounts:
+        - name: rules
+          configMap: prometheus-rules
+          mountPath: /etc/prometheus-rules
+          readOnly: true
       resources:
         requests:
           cpu: 100m
@@ -74,7 +93,11 @@ spec:
         limits:
           cpu: "1"
           memory: 768Mi
-    # Only our own job, plus Prometheus itself; the chart's other default jobs are off.
+    serverFiles:
+      prometheus.yml:
+        rule_files:
+          - /etc/prometheus-rules/*.yaml
+    # Only our own jobs, plus Prometheus itself; the chart's other default jobs are off.
     scrapeConfigs:
       kubernetes-api-servers:
         enabled: false
@@ -94,6 +117,12 @@ spec:
         enabled: false
       kubernetes-pods-slow:
         enabled: false
+      kube-state-metrics:
+        enabled: true
+        # The pod and namespace labels name the observed pod, not kube-state-metrics.
+        honor_labels: true
+        static_configs:
+          - targets: [kube-state-metrics:8080]
       taskhub:
         enabled: true
         scheme: https
