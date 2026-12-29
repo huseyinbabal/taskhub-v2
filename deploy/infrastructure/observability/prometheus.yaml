@@ -98,6 +98,8 @@ spec:
         enabled: true
         scheme: https
         metrics_path: /actuator/prometheus
+        # The sidecar would accept HTTP/2, but it passes the bytes on as they are and Tomcat only speaks HTTP/1.1.
+        enable_http2: false
         tls_config:
           ca_file: /etc/istio-certs/root-cert.pem
           cert_file: /etc/istio-certs/cert-chain.pem

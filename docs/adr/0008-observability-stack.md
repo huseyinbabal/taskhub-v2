@@ -21,7 +21,8 @@ taskhub-api needs a user token, and Istio refuses plaintext and denies every cal
   (local runs), the token stays required.
 - **Prometheus is the only one allowed to scrape.** Its pod has an Istio sidecar that redirects no traffic and only
   writes the workload certificate to a volume. Prometheus presents that certificate when it scrapes, and an
-  `AuthorizationPolicy` lets its ServiceAccount `GET /actuator/prometheus` on 8081.
+  `AuthorizationPolicy` admits its ServiceAccount to port 8081. The rule can't name the path: Istio treats a port that
+  no Service declares as TCP.
 
 ## Consequences
 
