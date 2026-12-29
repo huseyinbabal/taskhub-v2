@@ -1,0 +1,10 @@
+# Loads every dashboard in observability/dashboards into the folder TaskHub. To change one, edit it in Grafana, export
+# the JSON and commit it: Grafana refuses to save over a provisioned dashboard.
+apiVersion: 1
+providers:
+  - name: taskhub
+    folder: TaskHub
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /etc/grafana/dashboards

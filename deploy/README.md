@@ -53,6 +53,9 @@ kubectl -n observability get secret grafana -o jsonpath='{.data.admin-password}'
 kubectl -n observability port-forward svc/grafana 3000:80   # http://localhost:3000, user admin
 ```
 
+- **Dashboard:** *Dashboards → TaskHub → TaskHub RED* shows rate, error ratio and p99 latency per endpoint for both
+  services. It comes from `observability/dashboards/taskhub-red.json`; to change it, edit it in Grafana, export the
+  JSON and commit it.
 - **Traces:** *Explore → Tempo → Search*. "Logs for this span" on a span opens its log lines in Loki.
 - **Logs:** *Explore → Loki*, for example `{namespace="taskhub", container="taskhub-api"} | json`. A line with a
   `traceId` links back to its trace.
