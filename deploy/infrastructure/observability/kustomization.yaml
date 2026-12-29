@@ -11,6 +11,7 @@ resources:
   - tempo.yaml
   - alloy.yaml
   - grafana.yaml
+  - k6-operator.yaml
   # The ConfigMaps with Alloy's config and Grafana's datasources.
   - ../../../observability
 configurations:

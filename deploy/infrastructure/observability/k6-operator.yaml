@@ -1,0 +1,29 @@
+# Runs the load test (load/README.md) inside the cluster. It does nothing until someone creates a TestRun.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: k6-operator
+  namespace: observability
+spec:
+  interval: 1h
+  chart:
+    spec:
+      chart: k6-operator
+      # Exact version: upgrades are reviewed changes. Ships k6-operator 1.8.0.
+      version: "4.8.0"
+      sourceRef:
+        kind: HelmRepository
+        name: grafana
+        namespace: flux-system
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    namespace:
+      create: false
+    # It creates Jobs, so it may only do that in its own namespace.
+    rbac:
+      namespaced: true
